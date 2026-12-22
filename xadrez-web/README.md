@@ -49,9 +49,18 @@ Se quiser compartilhar um link para jogar online:
 3. Selecione a branch (ex.: `main`) e a pasta raiz (`/`).
 4. Salve. O GitHub vai gerar um link para o jogo.
 
-## Como usar no celular Android
+## Como usar no celular Android (fácil)
 
-- **Melhor opção:** publique no GitHub Pages e abra o link no **Chrome (Android)**.
-- Para usar como app/atalho: no Chrome, toque em **⋮ > Adicionar à tela inicial**.
-- O Xadreex já foi ajustado para celular (layout responsivo e controles touch).
-- Também dá para abrir o `index.html` local no celular, mas para **multiplayer online** o ideal é usar o site hospedado em **HTTPS** (ex.: GitHub Pages).
+### Opção 1 (recomendada): instalar como app pelo link
+1. Abra este link no **Chrome (Android)**: `https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/`
+2. Toque em **⋮ (menu)** > **Instalar app** (ou **Adicionar à tela inicial**).
+3. Pronto: o Xadreex fica com ícone na tela inicial e abre em tela cheia.
+
+> Dica: depois de abrir uma vez com internet, os arquivos do jogo ficam em cache e ele abre mais fácil/offline (o modo online continua precisando de internet).
+
+### Opção 2: usar sem instalar
+- Basta abrir o mesmo link no Chrome e jogar.
+
+### Opção 3: arquivo local (offline manual)
+- Copie a pasta `xadrez-web` para o celular e abra o `index.html`.
+- Funciona para jogar localmente, mas para **multiplayer online** use o link em **HTTPS** (GitHub Pages).

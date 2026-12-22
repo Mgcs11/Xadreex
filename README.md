@@ -23,7 +23,3 @@ Projeto de xadrez em HTML/CSS/JS (funciona no navegador).
 - Relógio (inclui Blitz 3 min e Rápida 10 min)
 - Dicas de lance, temas e skins de peças
 - Perfil local (nome/Elo/estatísticas)
-
-### Publicar no GitHub Pages
-No repositório: **Settings > Pages** > Deploy from a branch (`main`, pasta `/root`) e use o link gerado.
-

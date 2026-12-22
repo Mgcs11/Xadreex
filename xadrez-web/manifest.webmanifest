@@ -1,0 +1,11 @@
+{
+  "name": "Xadreex",
+  "short_name": "Xadreex",
+  "description": "Jogo de xadrez web para jogar offline, contra o computador ou online.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#312e2b",
+  "theme_color": "#312e2b",
+  "lang": "pt-BR"
+}

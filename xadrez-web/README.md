@@ -1,0 +1,57 @@
+# Xadreex
+
+Jogo de xadrez visual para navegador, com modo contra IA e modo 2 jogadores.
+
+## Como executar (em qualquer computador)
+
+### Opção 1 (mais simples)
+1. Baixe/clone este projeto.
+2. Abra a pasta `xadrez-web`.
+3. Dê duplo clique em `index.html`.
+
+### Opção 2 (VS Code)
+- Abra a pasta no VS Code e use a extensão **Live Server** (opcional).
+
+> Não precisa instalar dependências, Node, Python ou servidor. O jogo roda localmente no navegador.
+
+## Compatibilidade
+
+- Funciona em navegadores modernos (Chrome, Edge, Firefox).
+- Também funciona offline (sem internet) — a fonte usa a fonte padrão do sistema caso não haja internet.
+
+## Recursos
+
+- **Modo contra IA** (Fácil, Médio, Difícil)
+- **Modo 2 jogadores** (mesmo PC)
+- **Animações** das peças ao mover
+- **Sons** (movimento, captura, roque, xeque, promoção, fim de jogo)
+- **Histórico de lances** com navegação (voltar/avançar e clicar em um lance)
+- **Tempo personalizado** por partida (minutos/segundos + incremento)
+- Personalização da interface (tema do tabuleiro, tamanho, estilo das peças, fundo, coordenadas, destaques)
+- Roque, en passant, promoção, xeque, xeque-mate e afogamento
+
+## Estrutura
+
+```text
+xadrez-web/
+  index.html
+  style.css
+  script.js
+  README.md
+```
+
+## Publicar no GitHub Pages (opcional)
+
+Se quiser compartilhar um link para jogar online:
+
+1. Suba a pasta/projeto no GitHub.
+2. No repositório, vá em **Settings > Pages**.
+3. Selecione a branch (ex.: `main`) e a pasta raiz (`/`).
+4. Salve. O GitHub vai gerar um link para o jogo.
+
+## Como usar no celular Android
+
+- **Melhor opção:** publique no GitHub Pages e abra o link no **Chrome (Android)**.
+- Para usar como app/atalho: no Chrome, toque em **⋮ > Adicionar à tela inicial**.
+- O Xadreex já foi ajustado para celular (layout responsivo e controles touch).
+- Também dá para abrir o `index.html` local no celular, mas para **multiplayer online** o ideal é usar o site hospedado em **HTTPS** (ex.: GitHub Pages).

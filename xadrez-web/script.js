@@ -2742,44 +2742,6 @@
     render();
   });
 
-  // desbloqueia áudio no primeiro gesto do usuário (política do navegador)
-  window.addEventListener("pointerdown", ensureAudio, { passive: true });
-  window.addEventListener("keydown", ensureAudio, { passive: true });
-
-  // Instalação do app (PWA)
-  let deferredInstallPrompt = null;
-  function isStandaloneApp() {
-    return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-  }
-  function hideInstallButton() {
-    if (btnInstallApp) btnInstallApp.classList.add("hidden");
-  }
-  function showInstallButton() {
-    if (btnInstallApp && !isStandaloneApp()) btnInstallApp.classList.remove("hidden");
-  }
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-    showInstallButton();
-  });
-  window.addEventListener("appinstalled", () => {
-    deferredInstallPrompt = null;
-    hideInstallButton();
-  });
-  if (btnInstallApp) {
-    btnInstallApp.addEventListener("click", async () => {
-      if (!deferredInstallPrompt) {
-        alert("Para instalar no Android: abra no Chrome e toque em ⋮ > Adicionar à tela inicial / Instalar app.");
-        return;
-      }
-      deferredInstallPrompt.prompt();
-      try { await deferredInstallPrompt.userChoice; } catch {}
-      deferredInstallPrompt = null;
-      hideInstallButton();
-    });
-  }
-  if (isStandaloneApp()) hideInstallButton();
-
   // Histórico navigation
   btnNavStart.addEventListener("click", () => { clearHint(); goToPosition(0); });
   btnNavPrev.addEventListener("click", () => { clearHint(); goToPosition(state.viewIndex - 1); });

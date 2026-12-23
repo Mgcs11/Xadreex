@@ -81,9 +81,25 @@ export const PIECE_CREDITS: readonly PieceCreditMeta[] = [
 function makeAssetSet(folder: string): PieceSvgMap {
   const map = {} as PieceSvgMap;
   for (const code of ALL_PIECE_CODES) {
-    map[code] = `<img class="piece-img" src="./pieces/${folder}/${code}.svg" alt="" draggable="false" decoding="async" />`;
+    map[code] = `<img class="piece-img" src="./pieces/${folder}/${code}.svg" alt="" draggable="false" decoding="sync" />`;
   }
   return map;
+}
+
+const preloadedSets = new Set<PieceStyleId>();
+const preloadedImages: HTMLImageElement[] = [];
+
+export function preloadPieceSet(style: PieceStyleId): void {
+  if (typeof Image === 'undefined') return;
+  const folder = PIECE_ASSET_FOLDERS[style];
+  if (!folder || preloadedSets.has(style)) return;
+  preloadedSets.add(style);
+  for (const code of ALL_PIECE_CODES) {
+    const img = new Image();
+    img.decoding = 'sync';
+    img.src = `./pieces/${folder}/${code}.svg`;
+    preloadedImages.push(img);
+  }
 }
 
 const PIECE_SVG_NEON: PieceSvgMap = {

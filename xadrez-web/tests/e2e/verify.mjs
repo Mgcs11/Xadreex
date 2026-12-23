@@ -130,10 +130,12 @@ try {
   assert(!overflowHomeMobileGuest, 'Home page has horizontal overflow on mobile (guest header)');
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // 1b. Account Creation flow via modal on Home (with custom avatar PNG + beginner rating 400)
+  // 1b. Account Creation flow via modal on Home (custom avatar PNG, NO rating selector, auto starts at 300)
   const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  assert((await page.locator('#home-rating-card').count()) === 0, 'Hidden rating tier card must NOT appear on Home');
   await page.click('#btn-header-signup');
   await page.waitForSelector('#account-modal.is-open');
+  assert((await page.locator('[data-skill-elo]').count()) === 0, 'Rating selector must NOT appear in signup form');
   await page.setInputFiles('#acc-avatar-file', {
     name: 'avatar.png',
     mimeType: 'image/png',
@@ -145,12 +147,10 @@ try {
   await page.fill('#acc-email', 'magnus@xadreex.local');
   await page.fill('#acc-password', 'xadrez123');
   await page.fill('#acc-password-confirm', 'xadrez123');
-  await page.click('[data-skill-elo="400"]');
   await page.click('[data-signup-submit]');
   await page.waitForSelector('#btn-header-profile:not(.hidden)');
   assert((await page.locator('#header-name').textContent())?.trim() === 'Magnus Silva', 'Header name must show Magnus Silva');
-  assert((await page.locator('#header-elo').textContent())?.trim() === '400?', 'Beginner provisional rating must show 400?');
-  assert((await page.locator('#home-rating-tier').textContent())?.trim() === 'Peão II', 'Home tier card must show Peão II');
+  assert((await page.locator('#header-elo').textContent())?.trim() === '300', 'Initial rating must be plain 300 without ?');
   assert((await page.locator('#header-avatar img.avatar-photo').count()) === 1, 'Home header avatar must render custom photo');
 
   // Persist account across reload
@@ -165,7 +165,7 @@ try {
   await page.waitForSelector('.account-view-dashboard');
   const dashText = await page.locator('.account-view-dashboard').textContent();
   assert(dashText?.includes('@magnus_br') && dashText?.includes('magnus@xadreex.local'), 'Account page must show username and email');
-  assert(dashText?.includes('Escudo de iniciante'), 'Beginner account dashboard must show Escudo de iniciante');
+  assert(!dashText?.includes('Escudo de iniciante') && !dashText?.includes('Calibração'), 'Adaptive rating system must stay hidden from UI');
   assert((await page.locator('[data-dash-avatar] img.avatar-photo').count()) === 1, 'Account dashboard must show custom photo');
 
   for (const vp of [
@@ -188,7 +188,7 @@ try {
   await page.fill('#login-password', 'xadrez123');
   await page.click('[data-login-submit]');
   await page.waitForSelector('.account-view-dashboard');
-  assert((await page.locator('#header-elo').textContent())?.trim() === '400?', 'Re-login via @username must restore provisional rating 400?');
+  assert((await page.locator('#header-elo').textContent())?.trim() === '300', 'Re-login via @username must restore rating 300');
 
   await page.click('#nav-home');
   await page.waitForURL('**/index.html*');
@@ -199,7 +199,7 @@ try {
   await page.click('#btn-start-match');
   await page.waitForURL('**/xadrez.html*');
   await page.waitForSelector('#board');
-  assert((await page.locator('#arena-elo').textContent())?.trim() === '400?', 'Arena header Elo must reflect signed-in account (400?)');
+  assert((await page.locator('#arena-elo').textContent())?.trim() === '300', 'Arena header Elo must reflect signed-in account (300)');
   assert((await page.locator('#arena-avatar img.avatar-photo').count()) === 1, 'Arena header must show custom photo');
   const arenaHeight = await page.evaluate(() => document.documentElement.scrollHeight);
   assert(arenaHeight <= 900, `Arena exceeded 900px desktop height: ${arenaHeight}`);
@@ -217,9 +217,11 @@ try {
   });
   assert(loadedPieces.total === 32 && loadedPieces.loaded === 32, `Expected 32 loaded piece SVGs, got ${JSON.stringify(loadedPieces)}`);
 
-  // 3. Click-to-move e2 -> e4
+  // 3. Click-to-move e2 -> e4 and verify active WAAPI animation runs
   await clickSquare(page, 'e2');
   await clickSquare(page, 'e4');
+  const activeMoveAnims = await page.evaluate(() => document.getAnimations().length);
+  assert(activeMoveAnims > 0, `Expected active piece animation on move, got ${activeMoveAnims}`);
   let dbg = await page.evaluate(() => window.__XADREEX_DEBUG__());
   assert(dbg.plyCount === 1 && dbg.turn === 'b', `Expected ply 1 / turn b after e2e4, got ${JSON.stringify(dbg)}`);
 

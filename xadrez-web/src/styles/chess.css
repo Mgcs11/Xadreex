@@ -191,6 +191,15 @@
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
+.player-mini-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border-default);
+  flex-shrink: 0;
+}
+
 .player-name {
   font-size: 14px;
   font-weight: 500;

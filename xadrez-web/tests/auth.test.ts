@@ -11,7 +11,6 @@ import {
   loginAccount,
   logoutAccount,
   recordActivePlayerResult,
-  recordActivePlayerResultDetailed,
   registerAccount,
   SESSION_STORAGE_KEY,
   updateCurrentAccount,
@@ -33,7 +32,6 @@ describe('Sistema de contas local com hash criptográfico', () => {
       password: 'Password123!',
       confirmPassword: 'Password123!',
       avatarColor: 'emerald',
-      initialElo: 1200,
     });
 
     expect(res.ok).toBe(true);
@@ -43,7 +41,7 @@ describe('Sistema de contas local com hash criptográfico', () => {
     expect(res.data.username).toBe('Magnus_BR');
     expect(res.data.email).toBe('Magnus@Xadreex.Local');
     expect(res.data.avatarColor).toBe('emerald');
-    expect(res.data.elo).toBe(1200);
+    expect(res.data.elo).toBe(300);
     expect(getAccountCount()).toBe(1);
     expect(getCurrentAccount()?.id).toBe(res.data.id);
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).not.toBeNull();
@@ -216,7 +214,6 @@ describe('Sistema de contas local com hash criptográfico', () => {
         email: 'lucas@xadreex.local',
         password: 'strongPassword1',
         confirmPassword: 'strongPassword1',
-        initialElo: 1200,
       },
       {
         elo: 910,
@@ -261,11 +258,11 @@ describe('Sistema de contas local com hash criptográfico', () => {
       password: 'strongPassword1',
       confirmPassword: 'strongPassword1',
       avatarImage: validPng,
-      initialElo: 400,
     });
     expect(reg.ok).toBe(true);
     if (!reg.ok) return;
     expect(reg.data.avatarImage).toBe(validPng);
+    expect(reg.data.elo).toBe(300);
 
     // Rejects malicious avatar update
     const bad = updateCurrentAccount({ avatarImage: 'javascript:alert(1)' });
@@ -277,18 +274,19 @@ describe('Sistema de contas local com hash criptográfico', () => {
     expect(removed.ok).toBe(true);
     expect(getCurrentAccount()?.avatarImage).toBeNull();
 
-    // Records Beginner Shield loss note
+    // Multi-loss streak silently drops loss penalty to -3
     const guestStore = loadProfileStore();
-    const lossRes = recordActivePlayerResultDetailed(guestStore, {
-      over: { type: 'checkmate', winner: 'b', reason: 'Xeque-mate' },
-      playerColor: 'w',
-      opponentName: 'Computador (800)',
-      opponentElo: 800,
-      mode: 'ai',
-      plyCount: 16,
-    });
-    expect(lossRes.note).toBe('Escudo de iniciante');
-    expect(lossRes.delta).toBeGreaterThanOrEqual(-6);
-    expect(getCurrentAccount()?.recentMatches[0]?.ratingNote).toBe('Escudo de iniciante');
+    let lastDelta = 0;
+    for (let i = 0; i < 4; i++) {
+      lastDelta = recordActivePlayerResult(guestStore, {
+        over: { type: 'checkmate', winner: 'b', reason: 'Xeque-mate' },
+        playerColor: 'w',
+        opponentName: 'Computador (800)',
+        opponentElo: 800,
+        mode: 'ai',
+        plyCount: 16,
+      });
+    }
+    expect(lastDelta).toBe(-3);
   });
 });

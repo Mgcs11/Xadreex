@@ -14,13 +14,6 @@ import {
   loadProfileStore,
 } from '../services/profiles';
 import {
-  formatRatingDisplay,
-  getRatingProgress,
-  isBeginnerProtected,
-  isProvisionalRating,
-  PROVISIONAL_GAMES,
-} from '../services/rating';
-import {
   applyThemeToElement,
   BOARD_THEMES,
   getThemeMeta,
@@ -64,10 +57,7 @@ function applyIcons(): void {
 
 function renderProfiles(): void {
   const identity = getActivePlayerIdentity(profileStore);
-  const prog = getRatingProgress(identity.elo);
-  const ratingText = formatRatingDisplay(identity.elo, identity.stats.games);
-  const provisional = isProvisionalRating(identity.stats.games);
-  const shielded = isBeginnerProtected(identity.elo);
+  const ratingText = String(identity.elo);
 
   const guestBox = document.getElementById('header-auth-guest');
   const chip = document.getElementById('btn-header-profile');
@@ -107,33 +97,7 @@ function renderProfiles(): void {
   if (cSub) {
     cSub.textContent = identity.username
       ? `@${identity.username} · ${ratingText} Elo`
-      : `${ratingText} Elo · ${prog.tier.name}`;
-  }
-
-  const tierEl = document.getElementById('home-rating-tier');
-  const badgeEl = document.getElementById('home-rating-badge');
-  const barEl = document.getElementById('home-rating-bar');
-  const nextEl = document.getElementById('home-rating-next');
-  if (tierEl) {
-    tierEl.textContent = prog.tier.name;
-    tierEl.style.color = prog.tier.color;
-  }
-  if (badgeEl) {
-    badgeEl.textContent = shielded
-      ? 'Escudo de iniciante'
-      : provisional
-        ? `Calibração ${identity.stats.games}/${PROVISIONAL_GAMES}`
-        : prog.tier.name;
-    badgeEl.className = `rating-pill${shielded ? ' is-shield' : provisional ? ' is-calibration' : ''}`;
-  }
-  if (barEl) {
-    barEl.style.width = `${prog.pct}%`;
-    barEl.style.background = prog.tier.color;
-  }
-  if (nextEl) {
-    nextEl.textContent = prog.nextTier
-      ? `${prog.pointsToNext} pts para ${prog.nextTier.name}`
-      : 'Liga máxima alcançada';
+      : `${ratingText} Elo`;
   }
   if (cSubtitle) {
     cSubtitle.textContent = identity.isAuthenticated

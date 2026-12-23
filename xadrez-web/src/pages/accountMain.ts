@@ -6,7 +6,6 @@ import { icons } from '../assets/icons';
 import { getActivePlayerIdentity } from '../services/auth';
 import { renderAvatarElement } from '../services/avatarImage';
 import { loadProfileStore } from '../services/profiles';
-import { formatRatingDisplay } from '../services/rating';
 import { applyThemeToElement, loadSettings } from '../services/settings';
 import { AccountView, type AuthTabId } from '../ui/accountView';
 
@@ -46,7 +45,7 @@ function renderHeader(): void {
       avatarImage: identity.avatarImage,
     });
     name.textContent = identity.displayName;
-    elo.textContent = formatRatingDisplay(identity.elo, identity.stats.games);
+    elo.textContent = String(identity.elo);
   }
 }
 

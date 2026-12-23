@@ -30,13 +30,12 @@ import {
 import { OnlinePeerService, type OnlineMessage, type OnlineStatusKind } from '../services/onlinePeer';
 import {
   getActivePlayerIdentity,
-  recordActivePlayerResultDetailed,
+  recordActivePlayerResult,
 } from '../services/auth';
 import { isSafeAvatarDataUrl, renderAvatarElement } from '../services/avatarImage';
 import {
   loadProfileStore,
 } from '../services/profiles';
-import { formatRatingDisplay } from '../services/rating';
 import {
   applyThemeToElement,
   getTimeControlMs,
@@ -80,7 +79,6 @@ let pendingPromotion = false;
 let resultDismissed = false;
 let eloAppliedForGame = false;
 let lastEloDelta = 0;
-let lastRatingNote = '';
 let reviewReport: GameReviewReport | null = null;
 let reviewOpen = false;
 let reviewLoading = false;
@@ -230,7 +228,7 @@ function handleGameOverEffects(over: GameOverState): void {
   if (!eloAppliedForGame) {
     const oppElo = mode === 'ai' ? DIFFICULTIES[difficulty].elo : getActivePlayerIdentity(profileStore).elo;
     const oppName = mode === 'ai' ? `Computador (${oppElo})` : getOpponentName(otherColor(playerColor));
-    const res = recordActivePlayerResultDetailed(profileStore, {
+    lastEloDelta = recordActivePlayerResult(profileStore, {
       over,
       playerColor,
       opponentName: oppName,
@@ -238,8 +236,6 @@ function handleGameOverEffects(over: GameOverState): void {
       mode,
       plyCount: controller.getPlyCount(),
     });
-    lastEloDelta = res.delta;
-    lastRatingNote = res.note;
     eloAppliedForGame = true;
     renderHeaderProfile();
   }
@@ -617,7 +613,7 @@ function renderHeaderProfile(): void {
       avatarImage: identity.avatarImage,
     });
   }
-  if (elo) elo.textContent = formatRatingDisplay(identity.elo, identity.stats.games);
+  if (elo) elo.textContent = String(identity.elo);
 }
 
 function renderTimeSelect(): void {
@@ -992,7 +988,7 @@ function renderResultOverlay(): void {
 
   if (mode === 'ai' && eloAppliedForGame) {
     const sign = lastEloDelta >= 0 ? '+' : '';
-    subtitle += ` (${sign}${lastEloDelta} Elo${lastRatingNote ? ` · ${lastRatingNote}` : ''})`;
+    subtitle += ` (${sign}${lastEloDelta} Elo)`;
   }
 
   resultCard.className = `overlay-card ${tone}`;
@@ -1124,7 +1120,6 @@ function startNewGameInternal(broadcastOnline = true): void {
   resultDismissed = false;
   eloAppliedForGame = false;
   lastEloDelta = 0;
-  lastRatingNote = '';
 
   const tc = getTimeControlMs(settings);
   controller.reset({ initialClockMs: tc.initialMs });
@@ -1139,6 +1134,9 @@ function startNewGameInternal(broadcastOnline = true): void {
   }
 
   renderAll();
+  if (settings.animations) {
+    renderer.animateBoardEntrance();
+  }
 
   if (mode === 'online' && broadcastOnline && online.isConnected()) {
     broadcastOnlineState();
@@ -1442,6 +1440,9 @@ function bindEvents(): void {
   document.getElementById('btn-flip')?.addEventListener('click', () => {
     flipped = !flipped;
     renderAll();
+    if (settings.animations) {
+      renderer.animateFlip();
+    }
   });
 
   const togglePause = (): void => {

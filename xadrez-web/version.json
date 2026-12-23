@@ -1,6 +1,6 @@
 {
-  "version": "1.5.2",
+  "version": "1.5.3",
   "name": "Xadreex",
   "url": "https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/",
-  "notes": "Correção do botão Ocultar painel, correções de interação, arrastar peças, conta local com senha, relógio inicia no 1º lance das brancas, aba de atualizações."
+  "notes": "Correção definitiva do botão Ocultar/Mostrar painel; arrastar peças; conta local com senha; relógio inicia no 1º lance das brancas; aba de atualizações."
 }

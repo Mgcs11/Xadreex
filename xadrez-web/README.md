@@ -67,10 +67,9 @@ Se quiser compartilhar um link para jogar online:
 
 ## Atualizações
 
-### v1.5.2
-- **Botão Ocultar/Mostrar painel** corrigido (funciona no desktop e mobile) para focar no tabuleiro.
-- **Bug crítico corrigido**: tabuleiro/cliques não carregavam em alguns casos.
-- **Arrastar peças** (drag and drop) no estilo chess.com, mantendo clique para mover.
+### v1.5.3 (atual)
+- **Botão Ocultar/Mostrar painel corrigido de verdade** (desktop/mobile) para focar só no tabuleiro.
+- **Arrastar peças** (drag and drop) estilo chess.com, com clique também funcionando.
 - **Conta local com cadastro/login e senha** no próprio dispositivo (perfil, Elo e estatísticas).
 - **Relógio** só inicia quando as **brancas fazem o primeiro lance**.
 - Ao **trocar de modo** durante uma partida iniciada, conta como abandono/derrota.

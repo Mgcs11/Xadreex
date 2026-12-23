@@ -1,10 +1,10 @@
-const CACHE_NAME = 'xadrex-v14';
+const CACHE_NAME = 'xadrex-v16';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './script.js',
-  './script.js?v=20260412-fix11',
+  './script.js?v=20260412-fix13',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png'

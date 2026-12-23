@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "1.5.2";
+  const APP_VERSION = "1.5.3";
 
   // ============================================================
   // Xadrez Pro - UI + regras + IA + personalização
@@ -817,8 +817,9 @@
     const piece = state.board[r][c];
     const color = colorOf(piece);
     if (!piece || piece === '.' || color !== state.turn) return;
+    const wasSelectedBefore = !!(state.selected && state.selected.r === r && state.selected.c === c);
     // seleciona a peça (mostra movimentos legais)
-    if (!state.selected || state.selected.r !== r || state.selected.c !== c) {
+    if (!wasSelectedBefore) {
       selectSquare(r, c, { silent: false });
     } else {
       // já selecionada; só prepara drag
@@ -837,7 +838,7 @@
     document.body.appendChild(ghost);
     positionGhost(e.clientX, e.clientY);
     sqEl.classList.add('drag-source');
-    dragState = { pointerId: e.pointerId, from: {r,c}, piece, started: true, moved: false, startX: e.clientX, startY: e.clientY };
+    dragState = { pointerId: e.pointerId, from: {r,c}, piece, started: true, moved: false, wasSelectedBefore, startX: e.clientX, startY: e.clientY };
     try { boardEl.setPointerCapture(e.pointerId); } catch {}
   }
 
@@ -887,13 +888,14 @@
     const target = getSquareFromClientPoint(e.clientX, e.clientY);
     const moved = dragState.moved;
     const from = dragState.from;
+    const wasSelectedBefore = !!dragState.wasSelectedBefore;
     clearDragVisual();
     dragState = null;
     try { boardEl.releasePointerCapture(e.pointerId); } catch {}
 
     if (!moved) {
-      // Tratado como clique/toque: alterna seleção ou tenta mover
-      handleSquareClick(from.r, from.c);
+      // Clique simples em peça própria: se já estava selecionada, deseleciona; se não, mantém selecionada.
+      if (wasSelectedBefore) clearSelection();
       return;
     }
 
@@ -950,7 +952,36 @@
 
   setupBoardInteractions();
 
-  // Perfil UI
+  // Painel lateral (foco no tabuleiro)
+  const PANEL_HIDDEN_KEY = "xadrex-panel-hidden";
+  function applyPanelVisibility(hidden) {
+    const layout = layoutEl || document.querySelector('.layout');
+    const side = sidePanelEl || document.getElementById('side-panel');
+    const btn = btnTogglePanel || document.getElementById('btn-toggle-panel');
+    if (layout) layout.classList.toggle('focus-mode', !!hidden);
+    if (side) {
+      side.classList.toggle('hidden-panel', !!hidden);
+      side.style.display = hidden ? 'none' : '';
+    }
+    if (btn) {
+      btn.textContent = hidden ? 'Mostrar painel' : 'Ocultar painel';
+      btn.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+      btn.title = hidden ? 'Mostrar painel lateral' : 'Ocultar painel lateral para focar no tabuleiro';
+    }
+  }
+  let panelHidden = false;
+  try { panelHidden = localStorage.getItem(PANEL_HIDDEN_KEY) === '1'; } catch {}
+  applyPanelVisibility(panelHidden);
+  const panelBtn = btnTogglePanel || document.getElementById('btn-toggle-panel');
+  if (panelBtn) {
+    panelBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      panelHidden = !panelHidden;
+      applyPanelVisibility(panelHidden);
+      try { localStorage.setItem(PANEL_HIDDEN_KEY, panelHidden ? '1' : '0'); } catch {}
+    });
+  }
+
   const btnSwitchProfile = document.getElementById("btn-switch-profile");
   const profileModal = document.getElementById("profile-modal");
   const btnCloseProfile = document.getElementById("btn-close-profile");
@@ -3345,35 +3376,6 @@
 
 
 
-  // Painel lateral (foco no tabuleiro)
-  const PANEL_HIDDEN_KEY = "xadrex-panel-hidden";
-  function applyPanelVisibility(hidden) {
-    const layout = layoutEl || document.querySelector('.layout');
-    const side = sidePanelEl || document.getElementById('side-panel');
-    const btn = btnTogglePanel || document.getElementById('btn-toggle-panel');
-    if (layout) layout.classList.toggle('focus-mode', !!hidden);
-    if (side) {
-      side.classList.toggle('hidden-panel', !!hidden);
-      side.style.display = hidden ? 'none' : '';
-    }
-    if (btn) {
-      btn.textContent = hidden ? 'Mostrar painel' : 'Ocultar painel';
-      btn.setAttribute('aria-expanded', hidden ? 'false' : 'true');
-      btn.title = hidden ? 'Mostrar painel lateral' : 'Ocultar painel lateral para focar no tabuleiro';
-    }
-  }
-  let panelHidden = false;
-  try { panelHidden = localStorage.getItem(PANEL_HIDDEN_KEY) === '1'; } catch {}
-  applyPanelVisibility(panelHidden);
-  const panelBtn = btnTogglePanel || document.getElementById('btn-toggle-panel');
-  if (panelBtn) {
-    panelBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      panelHidden = !panelHidden;
-      applyPanelVisibility(panelHidden);
-      try { localStorage.setItem(PANEL_HIDDEN_KEY, panelHidden ? '1' : '0'); } catch {}
-    });
-  }
   // inicia
   applySettings();
   syncSettingsUI();

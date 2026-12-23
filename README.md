@@ -12,14 +12,26 @@ Repositório dedicado aos meus próximos estudos e experimentos com **Python** e
 
 ## Xadreex (jogo de xadrez web)
 
-Projeto de xadrez em HTML/CSS/JS (funciona no navegador).
+Aplicação web de xadrez reconstruída em **Vite + TypeScript** com visual verde estilo Chess.com, regras oficiais FIDE via `chess.js`, IA local em Web Worker e contas locais com PBKDF2-SHA256.
 
-### Como rodar
-- Abra `xadrez-web/index.html` no navegador (PC ou celular).
-- Melhor experiência no celular: publicar no GitHub Pages e abrir o link no Chrome.
+### Jogar online (GitHub Pages)
+- **Site oficial:** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/)
+- **Link curto da raiz:** [https://mgcs11.github.io/Artificial-Inteligence/](https://mgcs11.github.io/Artificial-Inteligence/)
+- **Tabuleiro (arena):** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/xadrez.html](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/xadrez.html)
+- **Conta / Login:** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/conta.html](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/conta.html)
+
+### Como rodar localmente
+```bash
+cd xadrez-web
+npm install
+npm run dev
+```
 
 ### Recursos
-- Contra o computador (níveis), 2 jogadores local e multiplayer online por sala
-- Relógio (inclui Blitz 3 min e Rápida 10 min)
-- Dicas de lance, temas e skins de peças
-- Perfil local (nome/Elo/estatísticas)
+- Contra o computador (5 níveis offline em Web Worker), 2 jogadores local e sala online P2P via WebRTC
+- Drag-and-drop, clique e teclado com animações suaves (GPU/FLIP) e 60 SVGs oficiais do Lichess/Wikimedia Commons
+- Regras oficiais FIDE (`chess.js`): xeque, xeque-mate, afogamento, roque, *en passant*, promoção, repetição tripla e regra dos 50 lances
+- Revisador pós-jogo com 11 classificações de lance, barra e gráfico de avaliação e seta do melhor lance
+- Tema verde estilo Chess.com + estúdio com 8 temas de tabuleiro e 6 conjuntos de peças
+- Relógios independentes (livre, 1, 3, 5, 10, 15, 30 min e personalizado)
+- Criação de conta local (PBKDF2-SHA256), Elo e histórico de partidas + modo convidado

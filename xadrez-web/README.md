@@ -1,6 +1,12 @@
 # Xadreex
 
-Aplicação web de xadrez com página inicial independente, arena exclusiva em `/xadrez.html`, movimentação por drag-and-drop/clique/teclado, regras oficiais via `chess.js`, motor de IA local em Web Worker e sistema de temas com prévia ao vivo.
+Aplicação web de xadrez com página inicial independente, arena exclusiva em `/xadrez.html`, página de conta em `/conta.html`, movimentação por drag-and-drop/clique/teclado, regras oficiais via `chess.js`, motor de IA local em Web Worker, revisador pós-jogo e sistema de temas com prévia ao vivo.
+
+## Jogar online
+
+- **Página inicial:** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/)
+- **Tabuleiro (arena):** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/xadrez.html](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/xadrez.html)
+- **Conta / Login:** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/conta.html](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/conta.html)
 
 ## Como executar localmente
 
@@ -13,13 +19,14 @@ npm run dev
 Acesse:
 - Página inicial: `http://localhost:5173/`
 - Página exclusiva do jogo: `http://localhost:5173/xadrez.html` (ou `/xadrez`)
+- Conta / Login: `http://localhost:5173/conta.html` (ou `/conta`)
 
 ## Scripts disponíveis
 
 | Comando | Função |
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento Vite |
-| `npm run build` | Gera build de produção em `dist/` (`index.html` e `xadrez.html`) |
+| `npm run build` | Gera build de produção em `dist/` (`index.html`, `xadrez.html` e `conta.html`) |
 | `npm run preview` | Serve `dist/` localmente |
 | `npm run typecheck` | Checagem estrita de tipos (`tsc --noEmit`) |
 | `npm run lint` | Análise estática com ESLint |
@@ -36,6 +43,8 @@ Acesse:
 - **Estúdio de temas com prévia ao vivo**: visual verde inspirado em plataformas clássicas de xadrez, 8 temas de tabuleiro, 6 conjuntos de peças (5 conjuntos SVG oficiais do Lichess/Wikimedia Commons + Neon vetorial), cores customizáveis das casas claras e escuras, tamanho e persistência em `localStorage`.
 - **Animações de peças**: deslize suave por GPU (FLIP), arco de salto do cavalo, roque simultâneo (rei + torre), fade-out de capturas (inclusive en passant), micro-settle ao soltar peça arrastada, pop-in de promoção, tremor de xeque e snap-back em jogadas ilegais (respeitando `prefers-reduced-motion`).
 - **Histórico & PGN**: navegação por lances, desfazer/refazer, copiar e exportar arquivo `.pgn`.
+- **Revisador pós-jogo**: análise em Web Worker com 11 classificações de lance (Brilhante, Excelente/Ótimo, Melhor, Excelente, Bom, Teórico, Complicado, Imprecisão, Erro, Gafe e Chance perdida), barra e gráfico de avaliação, setas no tabuleiro e precisão por jogador.
+- **Sistema de contas local**: criação de conta, login por e-mail ou `@usuário`, avatar colorido, histórico das últimas 20 partidas e senhas protegidas por hash PBKDF2-SHA256 no navegador (com modo convidado opcional).
 
 ## Créditos e licenças das peças
 

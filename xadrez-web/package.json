@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Xadreex — Jogo de xadrez moderno para navegador com página dedicada, drag-and-drop, regras oficiais via chess.js, IA em Web Worker e sistema de temas.",
+  "homepage": "https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

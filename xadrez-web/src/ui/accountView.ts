@@ -5,7 +5,6 @@ import {
   deleteCurrentAccount,
   evaluatePasswordStrength,
   getCurrentAccount,
-  INITIAL_SKILL_LEVELS,
   loginAccount,
   logoutAccount,
   registerAccount,
@@ -15,13 +14,6 @@ import {
 } from '../services/auth';
 import { processAvatarFile, renderAvatarElement } from '../services/avatarImage';
 import { getCurrentProfile, type ProfileStore } from '../services/profiles';
-import {
-  formatRatingDisplay,
-  getRatingProgress,
-  isBeginnerProtected,
-  isProvisionalRating,
-  PROVISIONAL_GAMES,
-} from '../services/rating';
 import { confirmAction, escapeHtml, showToast } from './dom';
 
 export type AuthTabId = 'signup' | 'login';
@@ -56,7 +48,6 @@ export class AccountView {
   private subTab: AccountSubTabId = 'overview';
   private draftColor: AvatarColorId = 'green';
   private draftAvatarImage: string | null = null;
-  private draftInitialElo = 800;
   private editColor: AvatarColorId = 'green';
   private editAvatarImage: string | null = null;
   private busy = false;
@@ -97,23 +88,6 @@ export class AccountView {
     const guest = getCurrentProfile(this.opts.getGuestStore());
     const hasGuestStats = guest.stats.games > 0;
     const isSignup = this.authTab === 'signup';
-
-    const skillCards = INITIAL_SKILL_LEVELS.map(
-      (lvl) => `
-        <button
-          type="button"
-          class="skill-option${this.draftInitialElo === lvl.elo ? ' is-selected' : ''}${lvl.elo < 800 ? ' is-beginner' : ''}"
-          data-skill-elo="${lvl.elo}"
-          aria-pressed="${this.draftInitialElo === lvl.elo}"
-        >
-          <span class="skill-option-top">
-            <span class="skill-option-label">${escapeHtml(lvl.label)}</span>
-            <span class="skill-option-elo">${lvl.elo}${lvl.elo < 800 ? ' · Escudo' : ''}</span>
-          </span>
-          <span class="skill-option-desc">${escapeHtml(lvl.description)}</span>
-        </button>
-      `,
-    ).join('');
 
     const swatches = (selected: AvatarColorId, attr: string): string =>
       AVATAR_COLORS.map(
@@ -215,11 +189,6 @@ export class AccountView {
                 <button type="button" class="input-eye-btn" data-toggle-pw="acc-password-confirm" aria-label="Mostrar confirmação de senha">${icons.eye()}</button>
               </div>
             </div>
-          </div>
-
-          <div class="field">
-            <span class="field-label">Nível inicial de xadrez</span>
-            <div class="skill-options-grid">${skillCards}</div>
           </div>
 
           ${
@@ -349,19 +318,6 @@ export class AccountView {
       });
     });
 
-    this.container.querySelectorAll<HTMLButtonElement>('[data-skill-elo]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const val = parseInt(btn.dataset.skillElo ?? '', 10);
-        if (!Number.isFinite(val)) return;
-        this.draftInitialElo = val;
-        this.container.querySelectorAll<HTMLButtonElement>('[data-skill-elo]').forEach((b) => {
-          const active = parseInt(b.dataset.skillElo ?? '', 10) === val;
-          b.classList.toggle('is-selected', active);
-          b.setAttribute('aria-pressed', String(active));
-        });
-      });
-    });
-
     // Live password strength indicator
     const pwInput = this.container.querySelector<HTMLInputElement>('#acc-password');
     const strengthBox = this.container.querySelector<HTMLElement>('[data-pw-strength]');
@@ -424,7 +380,6 @@ export class AccountView {
         confirmPassword,
         avatarColor: this.draftColor,
         avatarImage: this.draftAvatarImage,
-        initialElo: this.draftInitialElo,
       },
       guestImport,
     );
@@ -510,19 +465,6 @@ export class AccountView {
 
   private renderDashboard(account: PublicAccount): void {
     const memberSince = formatDatePt(account.createdAt);
-    const prog = getRatingProgress(account.elo);
-    const provisional = isProvisionalRating(account.stats.games);
-    const shielded = isBeginnerProtected(account.elo);
-    const ratingText = formatRatingDisplay(account.elo, account.stats.games);
-    const pillLabel = shielded
-      ? 'Escudo de iniciante'
-      : provisional
-        ? `Calibração ${account.stats.games}/${PROVISIONAL_GAMES}`
-        : prog.tier.name;
-    const pillCls = shielded ? 'is-shield' : provisional ? 'is-calibration' : '';
-    const nextText = prog.nextTier
-      ? `${prog.pointsToNext} pts para ${prog.nextTier.name}`
-      : 'Liga máxima alcançada';
 
     const matchesHtml =
       account.recentMatches.length === 0
@@ -547,13 +489,12 @@ export class AccountView {
                       ? 'is-neg'
                       : ''
                   : '';
-              const noteHtml = m.ratingNote ? ` · ${escapeHtml(m.ratingNote)}` : '';
               return `
                 <div class="match-row">
                   <span class="match-pill is-${m.result}" aria-label="${m.result === 'win' ? 'Vitória' : m.result === 'draw' ? 'Empate' : 'Derrota'}">${pill}</span>
                   <div class="match-meta">
                     <span class="match-opp">${escapeHtml(m.opponentName)}</span>
-                    <span class="match-sub">${escapeHtml(modeLabel(m.mode))} · ${m.plyCount} lances${noteHtml} · ${escapeHtml(formatDatePt(m.date))}</span>
+                    <span class="match-sub">${escapeHtml(modeLabel(m.mode))} · ${m.plyCount} lances · ${escapeHtml(formatDatePt(m.date))}</span>
                   </div>
                   <span class="match-delta ${deltaCls}">${escapeHtml(deltaText)}</span>
                 </div>
@@ -582,19 +523,8 @@ export class AccountView {
           <div class="dash-identity">
             <h3 class="dash-name">${escapeHtml(account.displayName)}</h3>
             <p class="dash-handle">@${escapeHtml(account.username)} · ${escapeHtml(account.email)}</p>
-            <p class="dash-meta">${escapeHtml(ratingText)} Elo · ${escapeHtml(prog.tier.name)}${memberSince ? ` · Membro desde ${escapeHtml(memberSince)}` : ''}</p>
+            <p class="dash-meta">${account.elo} Elo${memberSince ? ` · Membro desde ${escapeHtml(memberSince)}` : ''}</p>
           </div>
-        </div>
-
-        <div class="rating-tier-card">
-          <div class="rating-tier-head">
-            <span class="rating-tier-name" style="color:${prog.tier.color};">${escapeHtml(prog.tier.name)}</span>
-            <span class="rating-pill ${pillCls}">${escapeHtml(pillLabel)}</span>
-          </div>
-          <div class="rating-tier-track" aria-hidden="true">
-            <div class="rating-tier-fill" style="width:${prog.pct}%;background:${prog.tier.color};"></div>
-          </div>
-          <span class="rating-tier-next">${escapeHtml(nextText)}${shielded ? ' · Derrotas suavizadas abaixo de 800 Elo' : provisional ? ` · ${PROVISIONAL_GAMES - account.stats.games} partidas restantes para calibrar` : ''}</span>
         </div>
 
         <div class="profile-stats-row">

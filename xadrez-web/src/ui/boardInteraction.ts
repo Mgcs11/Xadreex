@@ -282,6 +282,26 @@ export class BoardInteraction {
     document.body.appendChild(ghost);
     this.ghostEl = ghost;
     this.positionGhost(clientX, clientY);
+
+    const inner = ghost.firstElementChild as HTMLElement | null;
+    if (inner && typeof inner.animate === 'function') {
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (!reduced && (!this.cb.areAnimationsEnabled || this.cb.areAnimationsEnabled())) {
+        inner.animate(
+          [
+            { transform: 'scale(0.92)' },
+            { transform: 'scale(1.06)' },
+          ],
+          {
+            duration: 110,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'forwards',
+          },
+        );
+      }
+    }
   }
 
   private positionGhost(clientX: number, clientY: number): void {
@@ -329,7 +349,7 @@ export class BoardInteraction {
         { transform: `translate3d(${endX}px, ${endY}px, 0) scale(1)` },
       ],
       {
-        duration: 160,
+        duration: 190,
         easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         fill: 'forwards',
       },
@@ -337,7 +357,7 @@ export class BoardInteraction {
     const remove = (): void => clone.remove();
     anim.onfinish = remove;
     anim.oncancel = remove;
-    setTimeout(remove, 240);
+    setTimeout(remove, 280);
   }
 
   private removeGhost(): void {

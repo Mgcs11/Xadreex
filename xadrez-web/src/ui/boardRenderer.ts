@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { icons, renderClassificationSymbol } from '../assets/icons';
-import { getPieceSvg, type PieceCode, type PieceStyleId } from '../assets/pieces';
+import { getPieceSvg, preloadPieceSet, type PieceCode, type PieceStyleId } from '../assets/pieces';
 import { coordsToSquare, squareToCoords } from '../chess/chessController';
 import { PIECE_NAMES_PT, type Color, type Move, type PieceSymbol, type Square } from '../chess/types';
 import { CLASSIFICATION_META, type MoveClassification } from '../engine/moveClassifier';
@@ -64,6 +64,7 @@ function toPieceCode(color: Color, type: PieceSymbol): PieceCode {
 export class BoardRenderer {
   private readonly slots: SquareSlot[] = [];
   private readonly elBySquare = new Map<Square, SquareSlot>();
+  private lastPreloadedStyle: PieceStyleId | null = null;
 
   constructor(private readonly boardEl: HTMLElement) {
     this.buildGrid();
@@ -147,6 +148,11 @@ export class BoardRenderer {
   }
 
   public render(view: BoardRenderState, anim?: MoveAnimation | null): void {
+    if (this.lastPreloadedStyle !== view.pieceStyle) {
+      preloadPieceSet(view.pieceStyle);
+      this.lastPreloadedStyle = view.pieceStyle;
+    }
+
     const chess = new Chess(view.fen);
     const matrix = chess.board();
     const legalMap = new Map<Square, Move>();
@@ -293,6 +299,49 @@ export class BoardRenderer {
     this.elBySquare.get(sq)?.el.focus();
   }
 
+  public animateBoardEntrance(): void {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+
+    this.elBySquare.forEach((slot, sq) => {
+      if (slot.pieceWrap.classList.contains('hidden')) return;
+      if (typeof slot.pieceWrap.animate !== 'function') return;
+      const { r } = squareToCoords(sq);
+      const delay = Math.min(80, r * 10);
+      slot.pieceWrap.animate(
+        [
+          { opacity: 0, transform: 'translate3d(0, -10px, 0) scale(0.86)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+        ],
+        {
+          duration: 240,
+          delay,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'backwards',
+        },
+      );
+    });
+  }
+
+  public animateFlip(): void {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || typeof this.boardEl.animate !== 'function') return;
+    this.boardEl.animate(
+      [
+        { transform: 'scale(0.982)' },
+        { transform: 'scale(1)' },
+      ],
+      {
+        duration: 180,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    );
+  }
+
   private renderBestMoveArrow(
     arrow: { from: Square; to: Square } | null,
     flipped: boolean,
@@ -370,25 +419,66 @@ export class BoardRenderer {
       return;
     }
 
+    const sqSize = Math.max(24, toRect.width || 64);
+    const distSquares = Math.hypot(dx, dy) / sqSize;
+    const duration = isKnight
+      ? 300
+      : Math.min(320, Math.max(250, Math.round(230 + distSquares * 18)));
+
+    const prevSlotZ = toSlot.el.style.zIndex;
     const prevZ = pieceEl.style.zIndex;
-    pieceEl.style.zIndex = '22';
+    toSlot.el.style.zIndex = '25';
+    pieceEl.style.zIndex = '26';
+
     const keyframes: Keyframe[] = isKnight
       ? [
-          { transform: `translate3d(${dx}px, ${dy}px, 0) scale(1.06)` },
-          { transform: `translate3d(${dx / 2}px, ${dy / 2 - 14}px, 0) scale(1.12)`, offset: 0.5 },
-          { transform: 'translate3d(0, 0, 0) scale(1)' },
+          {
+            transform: `translate3d(${dx}px, ${dy}px, 0) scale(1.06)`,
+            filter: 'drop-shadow(0 6px 10px rgba(0, 0, 0, 0.36))',
+          },
+          {
+            transform: `translate3d(${dx / 2}px, ${dy / 2 - 22}px, 0) scale(1.18) rotate(-5deg)`,
+            filter: 'drop-shadow(0 16px 22px rgba(0, 0, 0, 0.48))',
+            offset: 0.48,
+          },
+          {
+            transform: 'translate3d(0, 0, 0) scale(0.96) rotate(0deg)',
+            filter: 'drop-shadow(0 2px 2px rgba(0, 0, 0, 0.24))',
+            offset: 0.88,
+          },
+          {
+            transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)',
+            filter: 'drop-shadow(0 2px 2px rgba(0, 0, 0, 0.24))',
+          },
         ]
       : [
-          { transform: `translate3d(${dx}px, ${dy}px, 0) scale(1.06)` },
-          { transform: 'translate3d(0, 0, 0) scale(1)' },
+          {
+            transform: `translate3d(${dx}px, ${dy}px, 0) scale(1.04)`,
+            filter: 'drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3))',
+          },
+          {
+            transform: `translate3d(${dx / 2}px, ${dy / 2 - 4}px, 0) scale(1.09)`,
+            filter: 'drop-shadow(0 10px 14px rgba(0, 0, 0, 0.42))',
+            offset: 0.5,
+          },
+          {
+            transform: 'translate3d(0, 0, 0) scale(0.97)',
+            filter: 'drop-shadow(0 2px 2px rgba(0, 0, 0, 0.24))',
+            offset: 0.88,
+          },
+          {
+            transform: 'translate3d(0, 0, 0) scale(1)',
+            filter: 'drop-shadow(0 2px 2px rgba(0, 0, 0, 0.24))',
+          },
         ];
 
     const anim = pieceEl.animate(keyframes, {
-      duration: isKnight ? 220 : 210,
+      duration,
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
     });
 
     const cleanup = (): void => {
+      toSlot.el.style.zIndex = prevSlotZ;
       pieceEl.style.zIndex = prevZ;
     };
     anim.onfinish = () => {
@@ -396,12 +486,35 @@ export class BoardRenderer {
       if (followWithPromotion) this.animatePromotionPop(pieceEl);
     };
     anim.oncancel = cleanup;
-    setTimeout(cleanup, 320);
+    setTimeout(cleanup, duration + 100);
   }
 
   private animateCapturedFade(square: Square, piece: PieceCode, style: PieceStyleId): void {
     const slot = this.elBySquare.get(square);
     if (!slot) return;
+
+    const ring = document.createElement('span');
+    ring.className = 'capture-impact-ring';
+    ring.setAttribute('aria-hidden', 'true');
+    slot.el.appendChild(ring);
+    if (typeof ring.animate === 'function') {
+      const ringAnim = ring.animate(
+        [
+          { opacity: 0.9, transform: 'scale(0.55)' },
+          { opacity: 0, transform: 'scale(1.22)' },
+        ],
+        {
+          duration: 280,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'forwards',
+        },
+      );
+      ringAnim.onfinish = () => ring.remove();
+      ringAnim.oncancel = () => ring.remove();
+      setTimeout(() => ring.remove(), 360);
+    } else {
+      ring.remove();
+    }
 
     const ghost = document.createElement('span');
     ghost.className = 'captured-ghost';
@@ -416,11 +529,11 @@ export class BoardRenderer {
 
     const anim = ghost.animate(
       [
-        { opacity: 1, transform: 'scale(1)' },
-        { opacity: 0, transform: 'scale(0.72)' },
+        { opacity: 1, transform: 'scale(1) rotate(0deg)' },
+        { opacity: 0, transform: 'scale(0.52) rotate(14deg)' },
       ],
       {
-        duration: 180,
+        duration: 250,
         easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         fill: 'forwards',
       },
@@ -428,7 +541,7 @@ export class BoardRenderer {
     const remove = (): void => ghost.remove();
     anim.onfinish = remove;
     anim.oncancel = remove;
-    setTimeout(remove, 260);
+    setTimeout(remove, 340);
   }
 
   private animateDropSettle(square: Square, withPromotion: boolean): void {
@@ -444,11 +557,12 @@ export class BoardRenderer {
 
     pieceEl.animate(
       [
-        { transform: 'scale(1.08)' },
-        { transform: 'scale(1)' },
+        { transform: 'translate3d(0, -4px, 0) scale(1.16)' },
+        { transform: 'translate3d(0, 0, 0) scale(0.96)', offset: 0.65 },
+        { transform: 'translate3d(0, 0, 0) scale(1)' },
       ],
       {
-        duration: 120,
+        duration: 180,
         easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
     );
@@ -458,12 +572,12 @@ export class BoardRenderer {
     if (typeof pieceEl.animate !== 'function') return;
     pieceEl.animate(
       [
-        { transform: 'scale(0.76)' },
-        { transform: 'scale(1.08)', offset: 0.65 },
-        { transform: 'scale(1)' },
+        { transform: 'scale(0.55) rotate(-10deg)' },
+        { transform: 'scale(1.2) rotate(4deg)', offset: 0.62 },
+        { transform: 'scale(1) rotate(0deg)' },
       ],
       {
-        duration: 240,
+        duration: 320,
         easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
     );
@@ -477,15 +591,15 @@ export class BoardRenderer {
     pieceEl.animate(
       [
         { transform: 'translate3d(0, 0, 0)' },
-        { transform: 'translate3d(-4px, 0, 0)' },
-        { transform: 'translate3d(4px, 0, 0)' },
-        { transform: 'translate3d(-3px, 0, 0)' },
-        { transform: 'translate3d(3px, 0, 0)' },
-        { transform: 'translate3d(-1px, 0, 0)' },
+        { transform: 'translate3d(-6px, 0, 0)' },
+        { transform: 'translate3d(6px, 0, 0)' },
+        { transform: 'translate3d(-5px, 0, 0)' },
+        { transform: 'translate3d(5px, 0, 0)' },
+        { transform: 'translate3d(-2px, 0, 0)' },
         { transform: 'translate3d(0, 0, 0)' },
       ],
       {
-        duration: 260,
+        duration: 340,
         easing: 'ease-out',
       },
     );

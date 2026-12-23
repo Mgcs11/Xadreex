@@ -1,148 +1,89 @@
 /**
- * Beginner-friendly rating, calibration, Beginner Shield, and visual league tiers.
+ * Silent adaptive rating engine.
+ * - All new accounts and guests start at INITIAL_ELO (300).
+ * - Early matches award higher rating deltas, tapering down smoothly to 10 points per match.
+ * - Consecutive losses soften the penalty, dropping down to -3 points per match on a long streak.
+ * - All mechanics stay internal; callers should only expose the numeric Elo value.
  */
 
-export const BEGINNER_ELO_THRESHOLD = 800;
-export const PROVISIONAL_GAMES = 10;
-export const BEGINNER_FLOOR = 200;
+export const INITIAL_ELO = 300;
 export const MIN_ELO = 100;
 export const MAX_ELO = 3000;
-
-export type RatingMode = 'calibration' | 'beginner-shield' | 'standard';
-
-export interface RatingTier {
-  id: string;
-  name: string;
-  minElo: number;
-  maxElo: number;
-  color: string;
-  beginner: boolean;
-}
-
-export interface RatingProgress {
-  tier: RatingTier;
-  nextTier: RatingTier | null;
-  pct: number;
-  pointsToNext: number;
-}
+export const LOSS_STREAK_THRESHOLD = 3;
+export const LOSS_STREAK_DROP = 3;
 
 export interface RatingChangeInput {
   currentElo: number;
   opponentElo: number;
   gamesPlayed: number;
+  lossStreak: number;
   score: 0 | 0.5 | 1;
 }
 
 export interface RatingChangeResult {
   nextElo: number;
   delta: number;
-  mode: RatingMode;
-  note: string;
+  nextLossStreak: number;
 }
 
-export const RATING_TIERS: readonly RatingTier[] = [
-  { id: 'pawn-1', name: 'Peão I', minElo: 0, maxElo: 399, color: '#9c9286', beginner: true },
-  { id: 'pawn-2', name: 'Peão II', minElo: 400, maxElo: 599, color: '#b49a6c', beginner: true },
-  { id: 'knight', name: 'Cavalo', minElo: 600, maxElo: 799, color: '#81b64c', beginner: true },
-  { id: 'bishop', name: 'Bispo', minElo: 800, maxElo: 999, color: '#4c9e82', beginner: false },
-  { id: 'rook', name: 'Torre', minElo: 1000, maxElo: 1199, color: '#4a86b8', beginner: false },
-  { id: 'queen', name: 'Dama', minElo: 1200, maxElo: 1499, color: '#8264b8', beginner: false },
-  { id: 'nm', name: 'Mestre Nacional', minElo: 1500, maxElo: 1799, color: '#c48a2c', beginner: false },
-  { id: 'fm', name: 'Mestre FIDE', minElo: 1800, maxElo: 2099, color: '#c9653f', beginner: false },
-  { id: 'gm', name: 'Grande Mestre', minElo: 2100, maxElo: 3000, color: '#d8b44c', beginner: false },
-] as const;
-
-export function getRatingTier(elo: number): RatingTier {
-  const found = RATING_TIERS.find((t) => elo >= t.minElo && elo <= t.maxElo);
-  return found ?? (RATING_TIERS[0] as RatingTier);
+export function getBasePointsPerMatch(gamesPlayed: number): number {
+  if (gamesPlayed < 5) return 40;
+  if (gamesPlayed < 10) return 30;
+  if (gamesPlayed < 20) return 20;
+  if (gamesPlayed < 30) return 15;
+  return 10;
 }
 
-export function getRatingProgress(elo: number): RatingProgress {
-  const clamped = Math.max(MIN_ELO, Math.min(MAX_ELO, Math.round(elo)));
-  const idx = RATING_TIERS.findIndex((t) => clamped >= t.minElo && clamped <= t.maxElo);
-  const safeIdx = idx === -1 ? (clamped > 2100 ? RATING_TIERS.length - 1 : 0) : idx;
-  const tier = RATING_TIERS[safeIdx] as RatingTier;
-  const nextTier = RATING_TIERS[safeIdx + 1] ?? null;
-
-  if (!nextTier) {
-    return { tier, nextTier: null, pct: 100, pointsToNext: 0 };
-  }
-
-  const span = Math.max(1, nextTier.minElo - tier.minElo);
-  const pct = Math.max(0, Math.min(100, Math.round(((clamped - tier.minElo) / span) * 100)));
-  const pointsToNext = Math.max(0, nextTier.minElo - clamped);
-  return { tier, nextTier, pct, pointsToNext };
-}
-
-export function isProvisionalRating(gamesPlayed: number): boolean {
-  return gamesPlayed < PROVISIONAL_GAMES;
-}
-
-export function isBeginnerProtected(elo: number): boolean {
-  return elo < BEGINNER_ELO_THRESHOLD;
-}
-
-export function formatRatingDisplay(elo: number, gamesPlayed: number): string {
-  return isProvisionalRating(gamesPlayed) ? `${elo}?` : String(elo);
+export function describeElo(elo: number): string {
+  if (elo < 600) return 'Iniciante';
+  if (elo < 900) return 'Casual';
+  if (elo < 1200) return 'Intermediário';
+  if (elo < 1500) return 'Avançado';
+  if (elo < 1800) return 'Forte';
+  if (elo < 2100) return 'Expert';
+  return 'Mestre';
 }
 
 export function calculateRatingChange(input: RatingChangeInput): RatingChangeResult {
-  const { currentElo, opponentElo, gamesPlayed, score } = input;
-  const provisional = isProvisionalRating(gamesPlayed);
-  const protectedBeginner = isBeginnerProtected(currentElo);
-
-  // Dynamic K-factor: faster calibration during the first 10 matches
-  let k: number;
-  if (gamesPlayed < 5) k = 64;
-  else if (gamesPlayed < PROVISIONAL_GAMES) k = 48;
-  else if (currentElo < 1000) k = 32;
-  else if (currentElo < 1600) k = 24;
-  else k = 16;
-
+  const { currentElo, opponentElo, gamesPlayed, lossStreak, score } = input;
+  const base = getBasePointsPerMatch(gamesPlayed);
+  const k = base * 2;
   const expected = 1 / (1 + Math.pow(10, (opponentElo - currentElo) / 400));
-  let rawDelta = Math.round(k * (score - expected));
-  let mode: RatingMode = provisional ? 'calibration' : 'standard';
-  let note = provisional ? `Calibração ${gamesPlayed + 1}/${PROVISIONAL_GAMES}` : '';
 
-  if (protectedBeginner) {
-    if (score === 0) {
-      // Beginner Shield: soften losses and cap downward swing below 800 Elo
-      const maxLoss = gamesPlayed < 5 ? -6 : -10;
-      const softened = Math.round(rawDelta * 0.5);
-      rawDelta = Math.max(maxLoss, softened);
-      if (currentElo >= BEGINNER_FLOOR && currentElo + rawDelta < BEGINNER_FLOOR) {
-        rawDelta = BEGINNER_FLOOR - currentElo;
-      }
-      mode = 'beginner-shield';
-      note = 'Escudo de iniciante';
-    } else if (score === 1) {
-      if (opponentElo >= currentElo) {
-        rawDelta = Math.round(rawDelta * 1.2);
-      }
-      rawDelta = Math.max(12, rawDelta);
-      mode = provisional ? 'calibration' : 'beginner-shield';
-      note = provisional ? `Calibração ${gamesPlayed + 1}/${PROVISIONAL_GAMES}` : 'Bônus de evolução';
+  let rawDelta: number;
+  let nextLossStreak: number;
+
+  if (score === 1) {
+    rawDelta = Math.round(k * (1 - expected));
+    const minWin = Math.max(10, Math.round(base * 0.5));
+    rawDelta = Math.max(minWin, rawDelta);
+    nextLossStreak = 0;
+  } else if (score === 0.5) {
+    rawDelta = Math.round(k * (0.5 - expected));
+    nextLossStreak = 0;
+  } else {
+    nextLossStreak = Math.max(0, lossStreak) + 1;
+    const rawLoss = Math.round(k * -expected);
+    if (lossStreak >= LOSS_STREAK_THRESHOLD) {
+      rawDelta = -LOSS_STREAK_DROP;
+    } else if (lossStreak === 2) {
+      rawDelta = Math.max(-6, Math.round(rawLoss * 0.5));
+    } else if (lossStreak === 1) {
+      const cap = Math.max(10, Math.round(base * 0.7));
+      rawDelta = Math.max(-cap, Math.round(rawLoss * 0.7));
+    } else if (gamesPlayed < 5) {
+      const cap = Math.max(10, Math.round(base * 0.5));
+      rawDelta = Math.max(-cap, rawLoss);
     } else {
-      // Draw
-      if (opponentElo > currentElo) {
-        rawDelta = Math.max(4, rawDelta);
-      } else {
-        rawDelta = Math.max(-4, rawDelta);
-      }
-      mode = provisional ? 'calibration' : 'beginner-shield';
-      note = provisional ? `Calibração ${gamesPlayed + 1}/${PROVISIONAL_GAMES}` : 'Escudo de iniciante';
+      rawDelta = rawLoss;
     }
+    rawDelta = Math.min(-1, rawDelta);
   }
 
-  let nextElo = Math.max(MIN_ELO, Math.min(MAX_ELO, currentElo + rawDelta));
-  if (protectedBeginner && score === 0 && currentElo >= BEGINNER_FLOOR && nextElo < BEGINNER_FLOOR) {
-    nextElo = BEGINNER_FLOOR;
-  }
-
+  const nextElo = Math.max(MIN_ELO, Math.min(MAX_ELO, currentElo + rawDelta));
   return {
     nextElo,
     delta: nextElo - currentElo,
-    mode,
-    note,
+    nextLossStreak,
   };
 }

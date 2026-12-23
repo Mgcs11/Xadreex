@@ -1,5 +1,5 @@
 import type { Color, GameOverState } from '../chess/types';
-import { calculateRatingChange, getRatingTier } from './rating';
+import { calculateRatingChange, describeElo as describeRatingLabel, INITIAL_ELO } from './rating';
 import { readStorage, writeStorage } from './storage';
 
 export interface ProfileStats {
@@ -13,6 +13,7 @@ export interface PlayerProfile {
   id: string;
   name: string;
   elo: number;
+  lossStreak: number;
   stats: ProfileStats;
   createdAt: string;
 }
@@ -24,7 +25,7 @@ export interface ProfileStore {
 
 export const PROFILES_STORAGE_KEY = 'xadrex-profiles-v1';
 const LEGACY_ELO_KEY = 'xadrez-pro-player-elo';
-const DEFAULT_ELO = 800;
+const DEFAULT_ELO = INITIAL_ELO;
 
 function generateId(): string {
   return `p_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
@@ -44,11 +45,13 @@ export function normalizeProfile(raw: unknown): PlayerProfile {
   const p = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const name = String(p.name ?? 'Jogador').trim().slice(0, 20) || 'Jogador';
   const elo = clampInt(p.elo, 100, 3000, DEFAULT_ELO);
+  const lossStreak = clampInt(p.lossStreak, 0, 999, 0);
   const st = (p.stats && typeof p.stats === 'object' ? p.stats : {}) as Record<string, unknown>;
   return {
     id: typeof p.id === 'string' && p.id.trim() ? p.id : generateId(),
     name,
     elo,
+    lossStreak,
     stats: {
       games: clampInt(st.games, 0, 999999, 0),
       wins: clampInt(st.wins, 0, 999999, 0),
@@ -152,7 +155,7 @@ export function avatarInitial(name: string): string {
 }
 
 export function describeElo(elo: number): string {
-  return getRatingTier(elo).name;
+  return describeRatingLabel(elo);
 }
 
 export function applyEloResult(
@@ -176,10 +179,12 @@ export function applyEloResult(
     currentElo: profile.elo,
     opponentElo,
     gamesPlayed: profile.stats.games,
+    lossStreak: profile.lossStreak,
     score,
   });
 
   profile.elo = res.nextElo;
+  profile.lossStreak = res.nextLossStreak;
   profile.stats.games += 1;
   if (score === 1) profile.stats.wins += 1;
   else if (score === 0) profile.stats.losses += 1;

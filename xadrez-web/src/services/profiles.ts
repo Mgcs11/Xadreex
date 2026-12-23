@@ -1,4 +1,5 @@
 import type { Color, GameOverState } from '../chess/types';
+import { calculateRatingChange, getRatingTier } from './rating';
 import { readStorage, writeStorage } from './storage';
 
 export interface ProfileStats {
@@ -151,19 +152,7 @@ export function avatarInitial(name: string): string {
 }
 
 export function describeElo(elo: number): string {
-  if (elo < 600) return 'Iniciante';
-  if (elo < 900) return 'Casual';
-  if (elo < 1200) return 'Intermediário';
-  if (elo < 1500) return 'Avançado';
-  if (elo < 1800) return 'Forte';
-  if (elo < 2100) return 'Expert';
-  return 'Mestre';
-}
-
-function kFactor(elo: number): number {
-  if (elo < 1000) return 32;
-  if (elo < 1600) return 24;
-  return 16;
+  return getRatingTier(elo).name;
 }
 
 export function applyEloResult(
@@ -176,24 +165,26 @@ export function applyEloResult(
   if (plyCount < 2) return 0;
   const profile = getCurrentProfile(store);
 
-  let score: number;
+  let score: 0 | 0.5 | 1;
   if (over.winner) {
     score = over.winner === playerColor ? 1 : 0;
   } else {
     score = 0.5;
   }
 
-  const expected = 1 / (1 + Math.pow(10, (opponentElo - profile.elo) / 400));
-  const rawDelta = Math.round(kFactor(profile.elo) * (score - expected));
-  const nextElo = Math.max(100, Math.min(3000, profile.elo + rawDelta));
-  const actualDelta = nextElo - profile.elo;
+  const res = calculateRatingChange({
+    currentElo: profile.elo,
+    opponentElo,
+    gamesPlayed: profile.stats.games,
+    score,
+  });
 
-  profile.elo = nextElo;
+  profile.elo = res.nextElo;
   profile.stats.games += 1;
   if (score === 1) profile.stats.wins += 1;
   else if (score === 0) profile.stats.losses += 1;
   else profile.stats.draws += 1;
 
   saveProfileStore(store);
-  return actualDelta;
+  return res.delta;
 }

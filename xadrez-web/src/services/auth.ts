@@ -1,5 +1,7 @@
 import type { Color, GameMode, GameOverState } from '../chess/types';
+import { isSafeAvatarDataUrl } from './avatarImage';
 import { applyEloResult, getCurrentProfile, type ProfileStats, type ProfileStore } from './profiles';
+import { calculateRatingChange } from './rating';
 import { readStorage, removeStorage, writeStorage } from './storage';
 
 export type AvatarColorId = 'green' | 'emerald' | 'blue' | 'amber' | 'purple' | 'slate';
@@ -13,7 +15,7 @@ export interface AvatarColorMeta {
 }
 
 export interface InitialSkillLevelMeta {
-  id: 'beginner' | 'casual' | 'intermediate' | 'advanced';
+  id: 'novice' | 'beginner' | 'casual' | 'intermediate' | 'advanced';
   label: string;
   elo: number;
   description: string;
@@ -27,6 +29,7 @@ export interface AccountMatchRecord {
   opponentElo: number;
   result: 'win' | 'draw' | 'loss';
   eloDelta: number;
+  ratingNote?: string;
   plyCount: number;
   reason: string;
 }
@@ -39,6 +42,7 @@ export interface StoredAccount {
   email: string;
   emailLower: string;
   avatarColor: AvatarColorId;
+  avatarImage: string | null;
   elo: number;
   stats: ProfileStats;
   recentMatches: AccountMatchRecord[];
@@ -58,6 +62,7 @@ export interface ActivePlayerIdentity {
   username: string | null;
   email: string | null;
   avatarColor: AvatarColorId;
+  avatarImage: string | null;
   elo: number;
   stats: ProfileStats;
   recentMatches: AccountMatchRecord[];
@@ -71,6 +76,7 @@ export interface RegisterInput {
   password: string;
   confirmPassword: string;
   avatarColor?: AvatarColorId;
+  avatarImage?: string | null;
   initialElo?: number;
 }
 
@@ -100,10 +106,11 @@ export const AVATAR_COLORS: readonly AvatarColorMeta[] = [
 ] as const;
 
 export const INITIAL_SKILL_LEVELS: readonly InitialSkillLevelMeta[] = [
-  { id: 'beginner', label: 'Iniciante', elo: 400, description: 'Conhecendo as regras' },
-  { id: 'casual', label: 'Casual', elo: 800, description: 'Jogo ocasionalmente' },
-  { id: 'intermediate', label: 'Intermediário', elo: 1200, description: 'Táticas básicas' },
-  { id: 'advanced', label: 'Avançado', elo: 1500, description: 'Partidas sérias' },
+  { id: 'novice', label: 'Novo no xadrez', elo: 250, description: 'Escudo de iniciante ativo' },
+  { id: 'beginner', label: 'Iniciante', elo: 400, description: 'Queda suavizada + calibração' },
+  { id: 'casual', label: 'Casual', elo: 800, description: 'Rating padrão' },
+  { id: 'intermediate', label: 'Intermediário', elo: 1200, description: 'Táticas e aberturas' },
+  { id: 'advanced', label: 'Avançado', elo: 1500, description: 'Partidas competitivas' },
 ] as const;
 
 const VALID_AVATAR_COLORS = new Set<string>(AVATAR_COLORS.map((c) => c.id));
@@ -402,6 +409,7 @@ function loadAccounts(): StoredAccount[] {
         const avatarColor: AvatarColorId = VALID_AVATAR_COLORS.has(item.avatarColor)
           ? item.avatarColor
           : 'green';
+        const avatarImage = isSafeAvatarDataUrl(item.avatarImage) ? item.avatarImage : null;
         const st = item.stats ?? { games: 0, wins: 0, losses: 0, draws: 0 };
         const username = String(item.username ?? '').trim();
         const email = String(item.email ?? '').trim();
@@ -413,6 +421,7 @@ function loadAccounts(): StoredAccount[] {
           email,
           emailLower: email.toLowerCase(),
           avatarColor,
+          avatarImage,
           elo: clampInt(item.elo, 100, 3000, 800),
           stats: {
             games: clampInt(st.games, 0, 999999, 0),
@@ -484,6 +493,7 @@ export function getActivePlayerIdentity(guestStore: ProfileStore): ActivePlayerI
       username: account.username,
       email: account.email,
       avatarColor: account.avatarColor,
+      avatarImage: account.avatarImage,
       elo: account.elo,
       stats: { ...account.stats },
       recentMatches: account.recentMatches.map((m) => ({ ...m })),
@@ -498,6 +508,7 @@ export function getActivePlayerIdentity(guestStore: ProfileStore): ActivePlayerI
     username: null,
     email: null,
     avatarColor: 'slate',
+    avatarImage: null,
     elo: guest.elo,
     stats: { ...guest.stats },
     recentMatches: [],
@@ -546,6 +557,7 @@ export async function registerAccount(
   const now = new Date().toISOString();
   const avatarColor: AvatarColorId =
     input.avatarColor && VALID_AVATAR_COLORS.has(input.avatarColor) ? input.avatarColor : 'green';
+  const avatarImage = isSafeAvatarDataUrl(input.avatarImage) ? input.avatarImage : null;
   const baseElo = clampInt(
     guestStatsToImport ? guestStatsToImport.elo : (input.initialElo ?? 800),
     100,
@@ -569,6 +581,7 @@ export async function registerAccount(
     email: cleanEmail,
     emailLower,
     avatarColor,
+    avatarImage,
     elo: baseElo,
     stats: baseStats,
     recentMatches: [],
@@ -623,6 +636,7 @@ export function logoutAccount(): void {
 export function updateCurrentAccount(updates: {
   displayName?: string;
   avatarColor?: AvatarColorId;
+  avatarImage?: string | null;
 }): AuthResult<PublicAccount> {
   const session = readSession();
   if (!session) return { ok: false, error: 'Nenhuma conta conectada.' };
@@ -638,6 +652,15 @@ export function updateCurrentAccount(updates: {
   }
   if (updates.avatarColor !== undefined && VALID_AVATAR_COLORS.has(updates.avatarColor)) {
     account.avatarColor = updates.avatarColor;
+  }
+  if (updates.avatarImage !== undefined) {
+    if (updates.avatarImage === null) {
+      account.avatarImage = null;
+    } else if (isSafeAvatarDataUrl(updates.avatarImage)) {
+      account.avatarImage = updates.avatarImage;
+    } else {
+      return { ok: false, error: 'Imagem de perfil inválida.', field: 'avatarImage' };
+    }
   }
 
   if (!saveAccounts(accounts)) {
@@ -704,13 +727,7 @@ export async function deleteCurrentAccount(password: string): Promise<AuthResult
   return { ok: true, data: true };
 }
 
-function kFactor(elo: number): number {
-  if (elo < 1000) return 32;
-  if (elo < 1600) return 24;
-  return 16;
-}
-
-export function recordActivePlayerResult(
+export function recordActivePlayerResultDetailed(
   guestStore: ProfileStore,
   params: {
     over: GameOverState;
@@ -720,21 +737,41 @@ export function recordActivePlayerResult(
     mode: GameMode;
     plyCount: number;
   },
-): number {
+): { delta: number; note: string; nextElo: number } {
   const session = readSession();
   if (!session) {
-    if (params.mode !== 'ai') return 0;
-    return applyEloResult(guestStore, params.over, params.playerColor, params.opponentElo, params.plyCount);
+    if (params.mode !== 'ai') {
+      return { delta: 0, note: '', nextElo: getCurrentProfile(guestStore).elo };
+    }
+    const guestBefore = getCurrentProfile(guestStore);
+    const gamesBefore = guestBefore.stats.games;
+    const eloBefore = guestBefore.elo;
+    const score: 0 | 0.5 | 1 = params.over.winner
+      ? params.over.winner === params.playerColor
+        ? 1
+        : 0
+      : 0.5;
+    const preview = calculateRatingChange({
+      currentElo: eloBefore,
+      opponentElo: params.opponentElo,
+      gamesPlayed: gamesBefore,
+      score,
+    });
+    const delta = applyEloResult(guestStore, params.over, params.playerColor, params.opponentElo, params.plyCount);
+    return { delta, note: params.plyCount >= 2 ? preview.note : '', nextElo: getCurrentProfile(guestStore).elo };
   }
 
-  if (params.plyCount < 2) return 0;
+  if (params.plyCount < 2) {
+    const cur = getCurrentAccount();
+    return { delta: 0, note: '', nextElo: cur?.elo ?? 800 };
+  }
 
   const accounts = loadAccounts();
   const account = accounts.find((a) => a.id === session.accountId);
-  if (!account) return 0;
+  if (!account) return { delta: 0, note: '', nextElo: 800 };
 
   let result: 'win' | 'draw' | 'loss' = 'draw';
-  let score = 0.5;
+  let score: 0 | 0.5 | 1 = 0.5;
   if (params.over.winner) {
     if (params.over.winner === params.playerColor) {
       result = 'win';
@@ -746,12 +783,17 @@ export function recordActivePlayerResult(
   }
 
   let eloDelta = 0;
+  let ratingNote = '';
   if (params.mode === 'ai') {
-    const expected = 1 / (1 + Math.pow(10, (params.opponentElo - account.elo) / 400));
-    const rawDelta = Math.round(kFactor(account.elo) * (score - expected));
-    const nextElo = Math.max(100, Math.min(3000, account.elo + rawDelta));
-    eloDelta = nextElo - account.elo;
-    account.elo = nextElo;
+    const change = calculateRatingChange({
+      currentElo: account.elo,
+      opponentElo: params.opponentElo,
+      gamesPlayed: account.stats.games,
+      score,
+    });
+    eloDelta = change.delta;
+    ratingNote = change.note;
+    account.elo = change.nextElo;
   }
 
   account.stats.games += 1;
@@ -767,11 +809,26 @@ export function recordActivePlayerResult(
     opponentElo: params.opponentElo,
     result,
     eloDelta,
+    ...(ratingNote ? { ratingNote } : {}),
     plyCount: params.plyCount,
     reason: params.over.reason,
   };
 
   account.recentMatches = [matchRecord, ...account.recentMatches].slice(0, MAX_RECENT_MATCHES);
   saveAccounts(accounts);
-  return eloDelta;
+  return { delta: eloDelta, note: ratingNote, nextElo: account.elo };
+}
+
+export function recordActivePlayerResult(
+  guestStore: ProfileStore,
+  params: {
+    over: GameOverState;
+    playerColor: Color;
+    opponentName: string;
+    opponentElo: number;
+    mode: GameMode;
+    plyCount: number;
+  },
+): number {
+  return recordActivePlayerResultDetailed(guestStore, params).delta;
 }

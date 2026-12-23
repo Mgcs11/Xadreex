@@ -1447,61 +1447,6 @@ svg {
   color: var(--text-muted);
 }
 
-.skill-options-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.skill-option {
-  appearance: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-panel);
-  color: var(--text-secondary);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out);
-}
-
-.skill-option.is-selected {
-  border-color: var(--accent-solid);
-  background: var(--accent-soft);
-  color: var(--text-primary);
-}
-
-.skill-option-top {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.skill-option-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.skill-option-elo {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--accent-hover);
-  font-variant-numeric: tabular-nums;
-}
-
-.skill-option-desc {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
 .auth-checkbox-row {
   display: flex;
   align-items: center;
@@ -1784,84 +1729,6 @@ svg {
   gap: 6px;
 }
 
-.skill-options-grid .skill-option:first-child:nth-last-child(5) {
-  grid-column: 1 / -1;
-}
-
-.skill-option.is-beginner .skill-option-elo {
-  color: var(--club-400);
-}
-
-.rating-tier-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-}
-
-.rating-tier-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.rating-tier-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.rating-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-default);
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.rating-pill.is-shield {
-  background: var(--accent-soft);
-  border-color: var(--accent-ring);
-  color: var(--accent-hover);
-}
-
-.rating-pill.is-calibration {
-  background: var(--warn-bg);
-  border-color: var(--warn-border);
-  color: var(--warn-text);
-}
-
-.rating-tier-track {
-  height: 6px;
-  width: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--bg-app);
-  overflow: hidden;
-  border: 1px solid var(--border-subtle);
-}
-
-.rating-tier-fill {
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--accent-solid);
-  transition: width var(--dur-med) var(--ease-out);
-}
-
-.rating-tier-next {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
 @media (max-width: 760px) {
   .header-auth-guest .btn {
     min-height: 36px;
@@ -1876,8 +1743,7 @@ svg {
   .nav-link {
     padding: 0 9px;
   }
-  .auth-grid-2,
-  .skill-options-grid {
+  .auth-grid-2 {
     grid-template-columns: 1fr;
   }
 }

@@ -64,3 +64,20 @@ Se quiser compartilhar um link para jogar online:
 ### Opção 3: arquivo local (offline manual)
 - Copie a pasta `xadrez-web` para o celular e abra o `index.html`.
 - Funciona para jogar localmente, mas para **multiplayer online** use o link em **HTTPS** (GitHub Pages).
+
+## Atualizações
+
+### v1.5.2
+- **Botão Ocultar/Mostrar painel** corrigido (funciona no desktop e mobile) para focar no tabuleiro.
+- **Bug crítico corrigido**: tabuleiro/cliques não carregavam em alguns casos.
+- **Arrastar peças** (drag and drop) no estilo chess.com, mantendo clique para mover.
+- **Conta local com cadastro/login e senha** no próprio dispositivo (perfil, Elo e estatísticas).
+- **Relógio** só inicia quando as **brancas fazem o primeiro lance**.
+- Ao **trocar de modo** durante uma partida iniciada, conta como abandono/derrota.
+- **Aba Atualizações** com novidades e link da versão mais nova.
+- Botão **Atualizar app** verifica a versão mais recente publicada no GitHub Pages.
+- Melhorias anteriores: desfazer/refazer, modo treino, copiar PGN/FEN, PWA/mobile, personalização.
+
+### v1.2 / v1.1
+- IA com níveis, relógio, temas/skins, perfis locais, modo online por sala (P2P), instalação PWA.
+

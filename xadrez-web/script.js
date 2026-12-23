@@ -1,6 +1,8 @@
 (() => {
   "use strict";
 
+  const APP_VERSION = "1.5.2";
+
   // ============================================================
   // Xadrez Pro - UI + regras + IA + personalização
   // ============================================================
@@ -246,10 +248,7 @@
     state.viewIndex = 0;
     promotionModal.classList.add("hidden");
     render();
-    if (settings.useTimer && !state.gameOver) {
-      startClockIfNeeded();
-      state.lastTickAt = performance.now();
-    }
+    // relógio só começa quando as brancas fizerem o primeiro lance
   }
 
   function serializeStateForOnline() {
@@ -300,7 +299,8 @@
       settings.useTimer = true;
       syncSettingsUI();
     }
-    if (state.mode === "online" && !state.gameOver && viewingLatest() && hasClock) {
+    // Só inicia quando a partida já começou (brancas fizeram o 1º lance)
+    if (state.mode === "online" && !state.gameOver && viewingLatest() && hasClock && state.history.length > 0) {
       startClockIfNeeded();
       state.lastTickAt = performance.now();
     }
@@ -454,7 +454,7 @@
     const eloNum = parseInt(p && p.elo, 10);
     const elo = Number.isNaN(eloNum) ? DEFAULT_PLAYER_ELO : Math.max(100, Math.min(3000, eloNum));
     const st = (p && p.stats) || {};
-    return {
+    const out = {
       id: String((p && p.id) || uid()),
       name,
       elo,
@@ -466,6 +466,8 @@
       },
       createdAt: (p && p.createdAt) || new Date().toISOString(),
     };
+    if (p && typeof p.passHash === 'string' && p.passHash) out.passHash = p.passHash;
+    return out;
   }
 
   function loadProfilesStore() {
@@ -521,11 +523,41 @@
     render();
   }
 
-  function createProfile(name) {
+  function simpleHash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16);
+  }
+
+  function createProfile(name, password = "") {
     const clean = String(name || "").trim().slice(0, 20);
-    if (!clean) return null;
+    const pass = String(password || "").trim();
+    if (!clean) { alert("Digite um nome para a conta."); return null; }
+    if (pass.length > 0 && pass.length < 4) { alert("A senha precisa ter pelo menos 4 caracteres (ou deixe em branco)."); return null; }
+    const exists = profileStore.profiles.some(p => p.name.toLowerCase() === clean.toLowerCase());
+    if (exists) { alert("Já existe uma conta com esse nome. Use outro nome ou faça login."); return null; }
     const profile = normalizeProfile({ id: uid(), name: clean, elo: DEFAULT_PLAYER_ELO, stats: defaultStats() });
+    if (pass) profile.passHash = simpleHash(pass);
     profileStore.profiles.push(profile);
+    profileStore.currentProfileId = profile.id;
+    saveProfilesStore();
+    renderProfilesUI();
+    render();
+    return profile;
+  }
+
+  function loginProfile(name, password = "") {
+    const clean = String(name || "").trim().toLowerCase();
+    const pass = String(password || "").trim();
+    const profile = profileStore.profiles.find(p => p.name.toLowerCase() === clean);
+    if (!profile) { alert("Conta não encontrada. Verifique o nome ou cadastre-se."); return null; }
+    if (profile.passHash) {
+      if (!pass) { alert("Essa conta tem senha. Digite a senha para entrar."); return null; }
+      if (simpleHash(pass) !== profile.passHash) { alert("Senha incorreta."); return null; }
+    }
     profileStore.currentProfileId = profile.id;
     saveProfilesStore();
     renderProfilesUI();
@@ -759,27 +791,164 @@
   const playerEloBadgeEl = document.getElementById("player-elo-badge");
   const eloNoteEl = document.getElementById("elo-note");
 
-  // Painel lateral (foco no tabuleiro)
-  const PANEL_HIDDEN_KEY = "xadrex-panel-hidden";
-  function applyPanelVisibility(hidden) {
-    if (layoutEl) layoutEl.classList.toggle("focus-mode", !!hidden);
-    if (sidePanelEl) sidePanelEl.classList.toggle("hidden-panel", !!hidden);
-    if (btnTogglePanel) {
-      btnTogglePanel.textContent = hidden ? "Mostrar painel" : "Ocultar painel";
-      btnTogglePanel.setAttribute("aria-expanded", hidden ? "false" : "true");
-      btnTogglePanel.title = hidden ? "Mostrar painel lateral" : "Ocultar painel lateral para focar no tabuleiro";
+
+
+
+
+  // Interação do tabuleiro (clique + arrastar)
+  let dragState = null;
+
+  function clearDragVisual() {
+    boardEl.querySelectorAll('.drag-source,.drag-over').forEach(el => el.classList.remove('drag-source','drag-over'));
+    const ghost = document.getElementById('drag-ghost');
+    if (ghost) ghost.remove();
+  }
+
+  function getSquareFromClientPoint(clientX, clientY) {
+    const el = document.elementFromPoint(clientX, clientY);
+    if (!el) return null;
+    const sq = el.closest('.square');
+    if (!sq || !boardEl.contains(sq)) return null;
+    return { r: parseInt(sq.dataset.r, 10), c: parseInt(sq.dataset.c, 10), el: sq };
+  }
+
+  function beginDrag(e, r, c) {
+    if (!canInteractNow()) return;
+    const piece = state.board[r][c];
+    const color = colorOf(piece);
+    if (!piece || piece === '.' || color !== state.turn) return;
+    // seleciona a peça (mostra movimentos legais)
+    if (!state.selected || state.selected.r !== r || state.selected.c !== c) {
+      selectSquare(r, c, { silent: false });
+    } else {
+      // já selecionada; só prepara drag
+      render();
+    }
+    const sqEl = boardEl.querySelector(`.square[data-r="${r}"][data-c="${c}"]`);
+    if (!sqEl) return;
+    const pieceEl = sqEl.querySelector('.piece');
+    const rect = pieceEl ? pieceEl.getBoundingClientRect() : sqEl.getBoundingClientRect();
+    const ghost = document.createElement('div');
+    ghost.id = 'drag-ghost';
+    ghost.className = 'drag-piece';
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = rect.height + 'px';
+    ghost.innerHTML = getPieceSVG(piece);
+    document.body.appendChild(ghost);
+    positionGhost(e.clientX, e.clientY);
+    sqEl.classList.add('drag-source');
+    dragState = { pointerId: e.pointerId, from: {r,c}, piece, started: true, moved: false, startX: e.clientX, startY: e.clientY };
+    try { boardEl.setPointerCapture(e.pointerId); } catch {}
+  }
+
+  function positionGhost(x, y) {
+    const ghost = document.getElementById('drag-ghost');
+    if (!ghost) return;
+    ghost.style.left = x + 'px';
+    ghost.style.top = y + 'px';
+  }
+
+  function onBoardPointerDown(e) {
+    if (e.button !== 0) return;
+    const sq = e.target.closest('.square');
+    if (!sq || !boardEl.contains(sq)) return;
+    const r = parseInt(sq.dataset.r, 10);
+    const c = parseInt(sq.dataset.c, 10);
+    if (Number.isNaN(r) || Number.isNaN(c)) return;
+
+    // Se já existe seleção e o alvo é um movimento legal, deixa o click cuidar (mais confiável no desktop).
+    // Mas ainda permitimos drag de peças próprias.
+    const piece = state.board[r][c];
+    const color = colorOf(piece);
+    if (piece !== '.' && color === state.turn && canInteractNow()) {
+      beginDrag(e, r, c);
+      e.preventDefault();
+      return;
+    }
+
+    // Para jogadas por toque/clique em casa destino, usamos click; no pointerdown não fazemos nada.
+  }
+
+  function onBoardPointerMove(e) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+    if (Math.abs(dx) + Math.abs(dy) > 6) dragState.moved = true;
+    positionGhost(e.clientX, e.clientY);
+    boardEl.querySelectorAll('.square.drag-over').forEach(el => el.classList.remove('drag-over'));
+    const target = getSquareFromClientPoint(e.clientX, e.clientY);
+    if (target && !(target.r === dragState.from.r && target.c === dragState.from.c)) {
+      target.el.classList.add('drag-over');
     }
   }
-  let panelHidden = false;
-  try { panelHidden = localStorage.getItem(PANEL_HIDDEN_KEY) === "1"; } catch {}
-  applyPanelVisibility(panelHidden);
-  if (btnTogglePanel) {
-    btnTogglePanel.addEventListener("click", () => {
-      panelHidden = !panelHidden;
-      applyPanelVisibility(panelHidden);
-      try { localStorage.setItem(PANEL_HIDDEN_KEY, panelHidden ? "1" : "0"); } catch {}
-    });
+
+  function finishDrag(e) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    const target = getSquareFromClientPoint(e.clientX, e.clientY);
+    const moved = dragState.moved;
+    const from = dragState.from;
+    clearDragVisual();
+    dragState = null;
+    try { boardEl.releasePointerCapture(e.pointerId); } catch {}
+
+    if (!moved) {
+      // Tratado como clique/toque: alterna seleção ou tenta mover
+      handleSquareClick(from.r, from.c);
+      return;
+    }
+
+    if (!target) { render(); return; }
+    if (target.r === from.r && target.c === from.c) { render(); return; }
+
+    if (!canInteractNow()) { render(); return; }
+    if (!state.selected || state.selected.r !== from.r || state.selected.c !== from.c) {
+      selectSquare(from.r, from.c, { silent: true });
+    }
+    const movedOk = tryMoveToSquare(target.r, target.c);
+    if (!movedOk) {
+      // se soltou em peça própria, seleciona ela
+      const targetPiece = state.board[target.r][target.c];
+      if (targetPiece !== '.' && colorOf(targetPiece) === state.turn) {
+        selectSquare(target.r, target.c);
+      } else {
+        render();
+      }
+    }
   }
+
+  function onBoardPointerUp(e) {
+    finishDrag(e);
+  }
+  function onBoardPointerCancel(e) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    clearDragVisual();
+    dragState = null;
+    render();
+  }
+
+  function setupBoardInteractions() {
+    boardEl.addEventListener('click', (e) => {
+      // O pointerup trata clique/arraste das peças. Aqui fica fallback para cliques simples (ex.: casas vazias).
+      if (dragState) return;
+      const sq = e.target.closest('.square');
+      if (!sq || !boardEl.contains(sq)) return;
+      const r = parseInt(sq.dataset.r, 10);
+      const c = parseInt(sq.dataset.c, 10);
+      if (Number.isNaN(r) || Number.isNaN(c)) return;
+      const piece = state.board[r][c];
+      const color = colorOf(piece);
+      // Se clicou em peça própria, pointerdown/pointerup já cuidam. Evita duplo toggle.
+      if (piece !== '.' && color === state.turn) return;
+      handleSquareClick(r, c);
+    });
+    boardEl.addEventListener('pointerdown', onBoardPointerDown);
+    boardEl.addEventListener('pointermove', onBoardPointerMove);
+    boardEl.addEventListener('pointerup', onBoardPointerUp);
+    boardEl.addEventListener('pointercancel', onBoardPointerCancel);
+    boardEl.addEventListener('pointerleave', (e) => { if (dragState) positionGhost(e.clientX, e.clientY); });
+  }
+
+  setupBoardInteractions();
 
   // Perfil UI
   const btnSwitchProfile = document.getElementById("btn-switch-profile");
@@ -826,6 +995,7 @@
   const togglePracticeMode = document.getElementById("toggle-practice-mode");
   const btnUpdateApp = document.getElementById("btn-update-app");
   const appVersionLabel = document.getElementById("app-version-label");
+  const appVersionText = document.getElementById("app-version-text");
   const btnTogglePanel = document.getElementById("btn-toggle-panel");
   const layoutEl = document.querySelector(".layout");
   const sidePanelEl = document.getElementById("side-panel");
@@ -1542,6 +1712,7 @@
     if (!settings.useTimer || state.gameOver) return;
     if (!viewingLatest()) return;
     if (state.clockRunning) return;
+    if (!state.history || state.history.length === 0) return; // só inicia quando as brancas jogarem
     state.clockRunning = true;
     state.lastTickAt = performance.now();
     if (clockInterval) clearInterval(clockInterval);
@@ -1551,8 +1722,8 @@
   function maybeStartClock() {
     if (!settings.useTimer || state.gameOver) return;
     if (!viewingLatest()) return;
-    // só roda se a partida já começou (há pelo menos 1 lance) ou se já estava rodando
-    if (state.positions.length > 1) startClockIfNeeded();
+    // só roda se a partida já começou (brancas já jogaram)
+    if (state.history && state.history.length > 0) startClockIfNeeded();
   }
 
   function tickClock() {
@@ -2059,48 +2230,69 @@
   // ------------------------------------------------------------
   // Interação (cliques)
   // ------------------------------------------------------------
-  function handleSquareClick(r, c) {
-    if (state.gameOver || state.pendingPromotion || state.aiThinking) return;
-    if (!viewingLatest()) { goToPosition(state.positions.length - 1); return; }
-    if (isAiTurn()) return; // segurança
-    if (isOnlineMode()) {
-      if (!isOnlineConnected()) { setOnlineStatus("Conecte-se a uma sala para jogar online.", "warn"); return; }
-      if (state.turn !== myOnlineColor()) return;
+  function clearSelection(renderNow = true) {
+    state.selected = null;
+    state.legalMoves = [];
+    if (renderNow) render();
+  }
+
+  function selectSquare(r, c, opts = {}) {
+    const { silent = false } = opts;
+    const clickedPiece = state.board[r][c];
+    const clickedColor = colorOf(clickedPiece);
+    if (clickedPiece === "." || clickedColor !== state.turn) return false;
+    state.selected = { r, c };
+    state.legalMoves = generateLegalMoves(state, r, c);
+    if (!silent) playSound("select");
+    render();
+    return true;
+  }
+
+  function tryMoveToSquare(r, c) {
+    if (!state.selected) return false;
+    const move = state.legalMoves.find(m => m.to.r === r && m.to.c === c);
+    if (!move) return false;
+    if (move.promotion) {
+      state.pendingPromotion = move;
+      showPromotionModal(move.piece);
+      return true;
     }
-    ensureAudio(); // desbloqueia áudio no primeiro gesto
+    finalizeMove(move);
+    return true;
+  }
+
+  function canInteractNow() {
+    if (state.gameOver || state.pendingPromotion || state.aiThinking) return false;
+    if (!viewingLatest()) { goToPosition(state.positions.length - 1); return false; }
+    if (isAiTurn()) return false;
+    if (isOnlineMode()) {
+      if (!isOnlineConnected()) { setOnlineStatus("Conecte-se a uma sala para jogar online.", "warn"); return false; }
+      if (state.turn !== myOnlineColor()) return false;
+    }
+    ensureAudio();
+    return true;
+  }
+
+  function handleSquareClick(r, c) {
+    if (!canInteractNow()) return;
 
     const clickedPiece = state.board[r][c];
     const clickedColor = colorOf(clickedPiece);
 
-    // tentar jogar
     if (state.selected) {
-      const move = state.legalMoves.find(m => m.to.r === r && m.to.c === c);
-      if (move) {
-        if (move.promotion) {
-          state.pendingPromotion = move;
-          showPromotionModal(move.piece);
-          return;
-        }
-        finalizeMove(move);
-        return;
-      }
+      if (tryMoveToSquare(r, c)) return;
     }
 
-    // selecionar peça própria
     if (clickedPiece !== "." && clickedColor === state.turn) {
       if (state.selected && state.selected.r === r && state.selected.c === c) {
-        state.selected = null; state.legalMoves = []; render(); return;
+        clearSelection();
+        return;
       }
-      state.selected = { r, c };
-      state.legalMoves = generateLegalMoves(state, r, c);
-      render();
+      selectSquare(r, c);
       return;
     }
 
-    // limpar seleção
-    state.selected = null;
-    state.legalMoves = [];
-    render();
+    clearSelection();
   }
 
   function showPromotionModal(pawnPiece) {
@@ -2799,10 +2991,7 @@
     render();
 
     if (state.mode === "online") {
-      if (settings.useTimer && !state.gameOver) {
-        startClockIfNeeded();
-        state.lastTickAt = performance.now();
-      }
+      // Relógio só começa quando as brancas fizerem o primeiro lance.
       if (broadcastOnline && isOnlineConnected()) {
         sendOnline("state", { state: serializeStateForOnline() });
         setOnlineStatus(`Sala ${online.roomCode} conectada. Partida reiniciada.`, "ok");
@@ -2822,7 +3011,36 @@
     render();
   });
 
+  function forfeitCurrentGameForModeSwitch(nextMode) {
+    if (!state || state.gameOver) return;
+    if (!nextMode || nextMode === state.mode) return;
+    if ((state.history || []).length === 0) return; // sem lances, não conta derrota
+
+    let winner = null;
+    if (state.mode === "ai") {
+      winner = state.playerColor === "w" ? "b" : "w"; // jogador perde
+    } else if (state.mode === "online") {
+      const my = myOnlineColor();
+      winner = my === "w" ? "b" : "w";
+      if (isOnlineConnected()) {
+        state.gameOver = { type: "resign", winner, reason: "mode-change" };
+        applyEloForGame(state.gameOver);
+        try { sendOnline("state", { state: serializeStateForOnline() }); } catch {}
+        try { sendOnline("leave", {}); } catch {}
+        try { destroyPeer(); resetOnlineState(); } catch {}
+        return;
+      }
+    } else {
+      // 2 jogadores local: quem estava no turno perde ao abandonar trocando de modo
+      winner = other(state.turn);
+    }
+    state.gameOver = { type: "resign", winner, reason: "mode-change" };
+    applyEloForGame(state.gameOver);
+  }
+
   modeSelect.addEventListener("change", () => {
+    const nextMode = modeSelect.value;
+    forfeitCurrentGameForModeSwitch(nextMode);
     updateModeUI();
     newGame();
   });
@@ -2871,17 +3089,33 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && profileModal && !profileModal.classList.contains("hidden")) closeProfileModal();
   });
+  const newProfilePassInput = document.getElementById("new-profile-pass");
+  const loginNameInput = document.getElementById("login-name");
+  const loginPassInput = document.getElementById("login-pass");
+  const btnLoginProfile = document.getElementById("btn-login-profile");
+
   if (btnCreateProfile) btnCreateProfile.addEventListener("click", () => {
     const name = newProfileNameInput ? newProfileNameInput.value : "";
-    const p = createProfile(name);
-    if (p && newProfileNameInput) newProfileNameInput.value = "";
+    const pass = newProfilePassInput ? newProfilePassInput.value : "";
+    const p = createProfile(name, pass);
+    if (p) {
+      if (newProfileNameInput) newProfileNameInput.value = "";
+      if (newProfilePassInput) newProfilePassInput.value = "";
+    }
   });
   if (newProfileNameInput) newProfileNameInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      const p = createProfile(newProfileNameInput.value);
-      if (p) newProfileNameInput.value = "";
+      const p = createProfile(newProfileNameInput.value, newProfilePassInput ? newProfilePassInput.value : "");
+      if (p) { newProfileNameInput.value = ""; if (newProfilePassInput) newProfilePassInput.value = ""; }
     }
+  });
+  if (btnLoginProfile) btnLoginProfile.addEventListener("click", () => {
+    const p = loginProfile(loginNameInput ? loginNameInput.value : "", loginPassInput ? loginPassInput.value : "");
+    if (p && loginPassInput) loginPassInput.value = "";
+  });
+  if (loginPassInput) loginPassInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); const p = loginProfile(loginNameInput ? loginNameInput.value : "", loginPassInput.value); if (p) loginPassInput.value = ""; }
   });
   if (btnDeleteProfile) btnDeleteProfile.addEventListener("click", deleteCurrentProfile);
   if (profileListEl) profileListEl.addEventListener("click", (e) => {
@@ -2945,22 +3179,58 @@
       render();
     });
   }
-  if (btnUpdateApp) btnUpdateApp.addEventListener("click", async () => {
+
+  const LATEST_VERSION_URL = new URL("version.json", window.location.href).toString();
+  const LATEST_APP_URL = "https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/";
+  if (appVersionText) appVersionText.textContent = "v" + APP_VERSION;
+
+  async function checkLatestVersion(showAlert = false) {
+    const canFetchRemote = location.protocol === "https:" || location.protocol === "http:";
     try {
-      if (appVersionLabel) appVersionLabel.textContent = "atualizando...";
-      if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map(r => r.unregister()));
+      if (appVersionLabel) appVersionLabel.textContent = "verificando...";
+      if (!canFetchRemote) throw new Error("local-file");
+      const res = await fetch(LATEST_VERSION_URL + "?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) throw new Error("http");
+      const data = await res.json();
+      const latest = String(data.version || "").trim();
+      if (!latest) throw new Error("no-version");
+      if (appVersionLabel) appVersionLabel.textContent = latest === APP_VERSION ? "atualizado" : `nova v${latest}`;
+      if (showAlert) {
+        if (latest === APP_VERSION) {
+          try { alert(`Você já está na versão mais recente (v${APP_VERSION}).`); } catch {}
+        } else {
+          let go = false;
+          try { go = confirm(`Nova versão disponível (v${latest}).\n\nSua versão: v${APP_VERSION}\n\nDeseja abrir/atualizar para a versão mais nova agora?`); } catch { go = true; }
+          if (go) {
+            try {
+              if ('serviceWorker' in navigator) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                await Promise.all(regs.map(r => r.unregister())).catch(()=>{});
+              }
+              if (window.caches && caches.keys) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map(k => caches.delete(k))).catch(()=>{});
+              }
+            } catch {}
+            location.href = LATEST_APP_URL + "?v=" + encodeURIComponent(latest);
+          }
+        }
       }
-      if (window.caches && caches.keys) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map(k => caches.delete(k)));
-      }
-      location.reload();
+      return latest;
     } catch {
-      location.reload();
+      if (appVersionLabel) appVersionLabel.textContent = canFetchRemote ? "sem verificação" : "local";
+      if (showAlert) {
+        try { alert("Não foi possível verificar a versão agora. Abra o link da versão mais nova para conferir."); } catch {}
+      }
+      return null;
     }
+  }
+
+  if (btnUpdateApp) btnUpdateApp.addEventListener("click", async () => {
+    await checkLatestVersion(true);
   });
+  // verificação leve em segundo plano
+  setTimeout(() => { checkLatestVersion(false); }, 1200);
 
   if (btnResultNewGame) btnResultNewGame.addEventListener("click", () => newGame());
   if (btnCreateRoom) btnCreateRoom.addEventListener("click", createRoom);
@@ -2975,26 +3245,37 @@
   });
   if (btnLeaveRoom) btnLeaveRoom.addEventListener("click", leaveRoom);
 
+
+  // Atualizações modal
+  const updatesModal = document.getElementById('updates-modal');
+  const btnCloseUpdates = document.getElementById('btn-close-updates');
+  const btnDoneUpdates = document.getElementById('btn-done-updates');
+  const btnCheckUpdateModal = document.getElementById('btn-check-update-modal');
+  const updatesVersionEl = document.getElementById('updates-version');
+  function openUpdatesModal() { if (!updatesModal) return; updatesModal.classList.remove('hidden'); updatesModal.setAttribute('aria-hidden','false'); if (updatesVersionEl && typeof APP_VERSION !== 'undefined') updatesVersionEl.textContent = 'v' + APP_VERSION; }
+  function closeUpdatesModal() { if (!updatesModal) return; updatesModal.classList.add('hidden'); updatesModal.setAttribute('aria-hidden','true'); }
+  if (btnCloseUpdates) btnCloseUpdates.addEventListener('click', closeUpdatesModal);
+  if (btnDoneUpdates) btnDoneUpdates.addEventListener('click', closeUpdatesModal);
+  if (updatesModal) updatesModal.addEventListener('click', (e) => { if (e.target === updatesModal) closeUpdatesModal(); });
+  if (btnCheckUpdateModal) btnCheckUpdateModal.addEventListener('click', () => checkLatestVersion(true));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && updatesModal && !updatesModal.classList.contains('hidden')) closeUpdatesModal(); });
+
   // Sidebar navigation
   navItems.forEach(btn => {
     btn.addEventListener("click", () => {
       const nav = btn.dataset.nav;
-      if (nav === "play-ai") {
-        modeSelect.value = "ai";
-        updateModeUI();
-        newGame();
-      } else if (nav === "play-local") {
-        modeSelect.value = "pvp";
-        updateModeUI();
-        newGame();
-      } else if (nav === "play-online") {
-        modeSelect.value = "online";
+      if (nav === "play-ai" || nav === "play-local" || nav === "play-online") {
+        const nextMode = nav === "play-ai" ? "ai" : (nav === "play-local" ? "pvp" : "online");
+        forfeitCurrentGameForModeSwitch(nextMode);
+        modeSelect.value = nextMode;
         updateModeUI();
         newGame({ broadcastOnline: false });
       } else if (nav === "profile") {
         openProfileModal();
       } else if (nav === "settings") {
         openSettings();
+      } else if (nav === "updates") {
+        openUpdatesModal();
       }
     });
   });
@@ -3062,6 +3343,37 @@
   }
   if (isStandaloneApp()) hideInstallButton();
 
+
+
+  // Painel lateral (foco no tabuleiro)
+  const PANEL_HIDDEN_KEY = "xadrex-panel-hidden";
+  function applyPanelVisibility(hidden) {
+    const layout = layoutEl || document.querySelector('.layout');
+    const side = sidePanelEl || document.getElementById('side-panel');
+    const btn = btnTogglePanel || document.getElementById('btn-toggle-panel');
+    if (layout) layout.classList.toggle('focus-mode', !!hidden);
+    if (side) {
+      side.classList.toggle('hidden-panel', !!hidden);
+      side.style.display = hidden ? 'none' : '';
+    }
+    if (btn) {
+      btn.textContent = hidden ? 'Mostrar painel' : 'Ocultar painel';
+      btn.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+      btn.title = hidden ? 'Mostrar painel lateral' : 'Ocultar painel lateral para focar no tabuleiro';
+    }
+  }
+  let panelHidden = false;
+  try { panelHidden = localStorage.getItem(PANEL_HIDDEN_KEY) === '1'; } catch {}
+  applyPanelVisibility(panelHidden);
+  const panelBtn = btnTogglePanel || document.getElementById('btn-toggle-panel');
+  if (panelBtn) {
+    panelBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      panelHidden = !panelHidden;
+      applyPanelVisibility(panelHidden);
+      try { localStorage.setItem(PANEL_HIDDEN_KEY, panelHidden ? '1' : '0'); } catch {}
+    });
+  }
   // inicia
   applySettings();
   syncSettingsUI();

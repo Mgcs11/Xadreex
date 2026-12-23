@@ -67,6 +67,12 @@
           </span>
           <span class="nav-label">Personalizar</span>
         </button>
+        <button class="nav-item" data-nav="updates" type="button">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+          </span>
+          <span class="nav-label">Atualizações</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -79,7 +85,8 @@
         </div>
         <button id="btn-install-app" class="btn btn-small sidebar-install hidden" type="button">Instalar app</button>
         <button id="btn-update-app" class="btn btn-small sidebar-install" type="button">Atualizar app</button>
-        <div class="sidebar-version">v1.2 • <span id="app-version-label">pronto</span></div>
+        <a class="btn btn-small sidebar-install sidebar-link-btn" href="https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/" target="_blank" rel="noopener">Abrir link (última versão)</a>
+        <div class="sidebar-version"><span id="app-version-text">v1.5.2</span> • <span id="app-version-label">pronto</span></div>
       </div>
     </aside>
 
@@ -297,8 +304,8 @@
     <div class="modal-card settings-card">
       <div class="settings-head">
         <div>
-          <h3>Perfil do jogador</h3>
-          <p>Login local neste dispositivo (sem senha). Escolha ou crie um perfil.</p>
+          <h3>Conta do jogador</h3>
+          <p>Cadastre, entre e troque de conta neste dispositivo. (Conta local salva no navegador)</p>
         </div>
         <button id="btn-close-profile" class="icon-btn" aria-label="Fechar">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18" stroke-linecap="round"/></svg>
@@ -306,7 +313,7 @@
       </div>
 
       <div class="profile-current">
-        <div class="profile-current-label">Perfil atual</div>
+        <div class="profile-current-label">Conta atual</div>
         <div class="profile-current-row">
           <div class="profile-avatar" id="profile-modal-avatar">J</div>
           <div class="profile-meta">
@@ -317,20 +324,70 @@
       </div>
 
       <div class="settings-divider"></div>
-      <div class="settings-section-title">Trocar perfil</div>
-      <div id="profile-list" class="profile-list"></div>
+      <div class="settings-section-title">Entrar (login)</div>
+      <div class="profile-auth-grid">
+        <input type="text" id="login-name" class="text-input" maxlength="20" placeholder="Nome da conta">
+        <input type="password" id="login-pass" class="text-input" maxlength="40" placeholder="Senha">
+        <button id="btn-login-profile" class="btn primary">Entrar</button>
+      </div>
 
       <div class="settings-divider"></div>
-      <div class="settings-section-title">Criar novo perfil</div>
-      <div class="profile-create-row">
-        <input type="text" id="new-profile-name" class="text-input" maxlength="20" placeholder="Nome do jogador">
-        <button id="btn-create-profile" class="btn primary">Criar e entrar</button>
+      <div class="settings-section-title">Criar cadastro</div>
+      <div class="profile-auth-grid">
+        <input type="text" id="new-profile-name" class="text-input" maxlength="20" placeholder="Nome da conta">
+        <input type="password" id="new-profile-pass" class="text-input" maxlength="40" placeholder="Senha (mín. 4)">
+        <button id="btn-create-profile" class="btn">Cadastrar</button>
       </div>
-      <p class="time-note">Dica: cada perfil guarda seu próprio Elo e estatísticas neste navegador.</p>
+      <p class="time-note">Cada conta guarda Elo e estatísticas neste dispositivo. Se já existir conta sem senha (versão antiga), você pode entrar selecionando abaixo.</p>
+
+      <div class="settings-divider"></div>
+      <div class="settings-section-title">Contas salvas</div>
+      <div id="profile-list" class="profile-list"></div>
 
       <div class="settings-footer">
-        <button id="btn-delete-profile" class="btn btn-danger-lite">Excluir perfil atual</button>
+        <button id="btn-delete-profile" class="btn btn-danger-lite">Excluir conta atual</button>
         <button id="btn-done-profile" class="btn primary">Concluído</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de atualizações -->
+  <div id="updates-modal" class="modal hidden" aria-hidden="true">
+    <div class="modal-card settings-card">
+      <div class="settings-head">
+        <div>
+          <h3>Atualizações do Xadreex</h3>
+          <p id="updates-subtitle">Versão atual e novidades.</p>
+        </div>
+        <button id="btn-close-updates" class="icon-btn" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="updates-current">
+        <div><strong>Versão instalada:</strong> <span id="updates-version">v1.5.2</span></div>
+        <div class="updates-actions">
+          <a class="btn btn-small" href="https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/" target="_blank" rel="noopener">Abrir link da versão mais nova</a>
+          <button id="btn-check-update-modal" class="btn btn-small" type="button">Verificar atualização</button>
+        </div>
+      </div>
+
+      <div class="settings-divider"></div>
+      <div class="update-entry">
+        <h4>v1.5.2 (atual)</h4>
+        <ul class="feature-list">
+          <li><strong>Arrastar peças:</strong> agora dá para segurar e arrastar a peça (estilo chess.com), além do clique.</li>
+          <li><strong>Conta/cadastro local:</strong> cadastro e login com senha no próprio dispositivo (perfil com Elo e estatísticas).</li>
+          <li><strong>Painel lateral ocultável:</strong> botão para esconder/mostrar o painel e focar no tabuleiro (corrigido no desktop/mobile).</li>
+          <li><strong>Tempo corrigido:</strong> o relógio só começa quando as brancas fazem o primeiro lance.</li>
+          <li><strong>Troca de modo:</strong> se a partida já começou e você trocar de modo, conta como derrota (abandono).</li>
+          <li><strong>Atualizações:</strong> aba de novidades + link da versão mais nova + botão de verificação/atualização.</li>
+          <li><strong>Melhorias anteriores incluídas:</strong> desfazer/refazer, modo treino, copiar PGN/FEN, correções mobile/PWA.</li>
+        </ul>
+      </div>
+
+      <div class="settings-footer">
+        <button id="btn-done-updates" class="btn primary">Fechar</button>
       </div>
     </div>
   </div>
@@ -511,7 +568,7 @@
     });
   </script>
   <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="window.__peerjsLoadError=1"></script>
-  <script defer src="script.js?v=20260412-fix4"></script>
+  <script defer src="script.js?v=20260412-fix11"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

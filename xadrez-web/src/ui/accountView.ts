@@ -4,7 +4,6 @@ import {
   changeAccountPassword,
   deleteCurrentAccount,
   evaluatePasswordStrength,
-  getAvatarColorMeta,
   getCurrentAccount,
   INITIAL_SKILL_LEVELS,
   loginAccount,
@@ -14,7 +13,15 @@ import {
   type AvatarColorId,
   type PublicAccount,
 } from '../services/auth';
-import { avatarInitial, describeElo, getCurrentProfile, type ProfileStore } from '../services/profiles';
+import { processAvatarFile, renderAvatarElement } from '../services/avatarImage';
+import { getCurrentProfile, type ProfileStore } from '../services/profiles';
+import {
+  formatRatingDisplay,
+  getRatingProgress,
+  isBeginnerProtected,
+  isProvisionalRating,
+  PROVISIONAL_GAMES,
+} from '../services/rating';
 import { confirmAction, escapeHtml, showToast } from './dom';
 
 export type AuthTabId = 'signup' | 'login';
@@ -48,8 +55,10 @@ export class AccountView {
   private authTab: AuthTabId;
   private subTab: AccountSubTabId = 'overview';
   private draftColor: AvatarColorId = 'green';
+  private draftAvatarImage: string | null = null;
   private draftInitialElo = 800;
   private editColor: AvatarColorId = 'green';
+  private editAvatarImage: string | null = null;
   private busy = false;
 
   constructor(
@@ -73,6 +82,7 @@ export class AccountView {
     const account = getCurrentAccount();
     if (account) {
       this.editColor = account.avatarColor;
+      this.editAvatarImage = account.avatarImage;
       this.renderDashboard(account);
     } else {
       this.renderAuthForms();
@@ -86,20 +96,19 @@ export class AccountView {
   private renderAuthForms(): void {
     const guest = getCurrentProfile(this.opts.getGuestStore());
     const hasGuestStats = guest.stats.games > 0;
-    const colorMeta = getAvatarColorMeta(this.draftColor);
     const isSignup = this.authTab === 'signup';
 
     const skillCards = INITIAL_SKILL_LEVELS.map(
       (lvl) => `
         <button
           type="button"
-          class="skill-option${this.draftInitialElo === lvl.elo ? ' is-selected' : ''}"
+          class="skill-option${this.draftInitialElo === lvl.elo ? ' is-selected' : ''}${lvl.elo < 800 ? ' is-beginner' : ''}"
           data-skill-elo="${lvl.elo}"
           aria-pressed="${this.draftInitialElo === lvl.elo}"
         >
           <span class="skill-option-top">
             <span class="skill-option-label">${escapeHtml(lvl.label)}</span>
-            <span class="skill-option-elo">${lvl.elo}</span>
+            <span class="skill-option-elo">${lvl.elo}${lvl.elo < 800 ? ' · Escudo' : ''}</span>
           </span>
           <span class="skill-option-desc">${escapeHtml(lvl.description)}</span>
         </button>
@@ -148,9 +157,14 @@ export class AccountView {
 
         <form class="auth-form${isSignup ? '' : ' hidden'}" data-auth-signup-form novalidate>
           <div class="auth-avatar-row">
-            <div class="avatar avatar-lg" data-signup-avatar-preview style="background:${colorMeta.bg};color:${colorMeta.fg};border-color:transparent;">J</div>
+            <div class="avatar avatar-lg" data-signup-avatar-preview>J</div>
             <div class="auth-avatar-controls">
-              <span class="field-label">Cor do avatar</span>
+              <span class="field-label">Foto ou cor do avatar</span>
+              <div class="avatar-upload-actions">
+                <input id="acc-avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" />
+                <button type="button" class="btn btn-sm" id="acc-avatar-upload">${icons.camera()}<span>Enviar foto</span></button>
+                <button type="button" class="btn btn-sm btn-ghost${this.draftAvatarImage ? '' : ' hidden'}" id="acc-avatar-remove">${icons.trash()}<span>Remover</span></button>
+              </div>
               <div class="avatar-swatch-row">${swatches(this.draftColor, 'data-signup-color')}</div>
             </div>
           </div>
@@ -284,11 +298,41 @@ export class AccountView {
 
     this.bindPasswordToggles();
 
-    // Live avatar initial & color preview
+    // Live avatar initial, color & custom photo preview
     const nameInput = this.container.querySelector<HTMLInputElement>('#acc-display-name');
     const preview = this.container.querySelector<HTMLElement>('[data-signup-avatar-preview]');
-    nameInput?.addEventListener('input', () => {
-      if (preview) preview.textContent = avatarInitial(nameInput.value || 'J');
+    const syncSignupPreview = (): void => {
+      if (!preview) return;
+      renderAvatarElement(preview, {
+        displayName: nameInput?.value || 'J',
+        avatarColor: this.draftColor,
+        avatarImage: this.draftAvatarImage,
+      });
+    };
+    syncSignupPreview();
+    nameInput?.addEventListener('input', syncSignupPreview);
+
+    const signupFile = this.container.querySelector<HTMLInputElement>('#acc-avatar-file');
+    const signupRemove = this.container.querySelector<HTMLButtonElement>('#acc-avatar-remove');
+    this.container.querySelector('#acc-avatar-upload')?.addEventListener('click', () => signupFile?.click());
+    signupFile?.addEventListener('change', async () => {
+      const file = signupFile.files?.[0];
+      if (!file) return;
+      const res = await processAvatarFile(file);
+      signupFile.value = '';
+      if (!res.ok) {
+        showToast(res.error, 'warn');
+        return;
+      }
+      this.draftAvatarImage = res.dataUrl;
+      syncSignupPreview();
+      signupRemove?.classList.remove('hidden');
+      showToast('Foto carregada!', 'success');
+    });
+    signupRemove?.addEventListener('click', () => {
+      this.draftAvatarImage = null;
+      syncSignupPreview();
+      signupRemove.classList.add('hidden');
     });
 
     this.container.querySelectorAll<HTMLButtonElement>('[data-signup-color]').forEach((btn) => {
@@ -296,11 +340,7 @@ export class AccountView {
         const color = btn.dataset.signupColor as AvatarColorId | undefined;
         if (!color) return;
         this.draftColor = color;
-        const meta = getAvatarColorMeta(color);
-        if (preview) {
-          preview.style.background = meta.bg;
-          preview.style.color = meta.fg;
-        }
+        syncSignupPreview();
         this.container.querySelectorAll<HTMLButtonElement>('[data-signup-color]').forEach((b) => {
           const active = b.dataset.signupColor === color;
           b.classList.toggle('is-selected', active);
@@ -383,6 +423,7 @@ export class AccountView {
         password,
         confirmPassword,
         avatarColor: this.draftColor,
+        avatarImage: this.draftAvatarImage,
         initialElo: this.draftInitialElo,
       },
       guestImport,
@@ -400,6 +441,7 @@ export class AccountView {
       return;
     }
 
+    this.draftAvatarImage = null;
     this.subTab = 'overview';
     this.opts.onAuthChange();
     this.render();
@@ -467,9 +509,20 @@ export class AccountView {
   // ========================================================================
 
   private renderDashboard(account: PublicAccount): void {
-    const colorMeta = getAvatarColorMeta(account.avatarColor);
-    const editColorMeta = getAvatarColorMeta(this.editColor);
     const memberSince = formatDatePt(account.createdAt);
+    const prog = getRatingProgress(account.elo);
+    const provisional = isProvisionalRating(account.stats.games);
+    const shielded = isBeginnerProtected(account.elo);
+    const ratingText = formatRatingDisplay(account.elo, account.stats.games);
+    const pillLabel = shielded
+      ? 'Escudo de iniciante'
+      : provisional
+        ? `Calibração ${account.stats.games}/${PROVISIONAL_GAMES}`
+        : prog.tier.name;
+    const pillCls = shielded ? 'is-shield' : provisional ? 'is-calibration' : '';
+    const nextText = prog.nextTier
+      ? `${prog.pointsToNext} pts para ${prog.nextTier.name}`
+      : 'Liga máxima alcançada';
 
     const matchesHtml =
       account.recentMatches.length === 0
@@ -481,7 +534,7 @@ export class AccountView {
         `
         : account.recentMatches
             .map((m) => {
-              const pillLabel = m.result === 'win' ? 'V' : m.result === 'draw' ? 'E' : 'D';
+              const pill = m.result === 'win' ? 'V' : m.result === 'draw' ? 'E' : 'D';
               const deltaText =
                 m.mode === 'ai'
                   ? `${m.eloDelta >= 0 ? '+' : ''}${m.eloDelta} Elo`
@@ -494,12 +547,13 @@ export class AccountView {
                       ? 'is-neg'
                       : ''
                   : '';
+              const noteHtml = m.ratingNote ? ` · ${escapeHtml(m.ratingNote)}` : '';
               return `
                 <div class="match-row">
-                  <span class="match-pill is-${m.result}" aria-label="${m.result === 'win' ? 'Vitória' : m.result === 'draw' ? 'Empate' : 'Derrota'}">${pillLabel}</span>
+                  <span class="match-pill is-${m.result}" aria-label="${m.result === 'win' ? 'Vitória' : m.result === 'draw' ? 'Empate' : 'Derrota'}">${pill}</span>
                   <div class="match-meta">
                     <span class="match-opp">${escapeHtml(m.opponentName)}</span>
-                    <span class="match-sub">${escapeHtml(modeLabel(m.mode))} · ${m.plyCount} lances · ${escapeHtml(formatDatePt(m.date))}</span>
+                    <span class="match-sub">${escapeHtml(modeLabel(m.mode))} · ${m.plyCount} lances${noteHtml} · ${escapeHtml(formatDatePt(m.date))}</span>
                   </div>
                   <span class="match-delta ${deltaCls}">${escapeHtml(deltaText)}</span>
                 </div>
@@ -524,12 +578,23 @@ export class AccountView {
     this.container.innerHTML = `
       <div class="account-view account-view-dashboard">
         <div class="dash-hero">
-          <div class="avatar avatar-xl" style="background:${colorMeta.bg};color:${colorMeta.fg};border-color:transparent;">${escapeHtml(avatarInitial(account.displayName))}</div>
+          <div class="avatar avatar-xl" data-dash-avatar></div>
           <div class="dash-identity">
             <h3 class="dash-name">${escapeHtml(account.displayName)}</h3>
             <p class="dash-handle">@${escapeHtml(account.username)} · ${escapeHtml(account.email)}</p>
-            <p class="dash-meta">${account.elo} Elo · ${describeElo(account.elo)}${memberSince ? ` · Membro desde ${escapeHtml(memberSince)}` : ''}</p>
+            <p class="dash-meta">${escapeHtml(ratingText)} Elo · ${escapeHtml(prog.tier.name)}${memberSince ? ` · Membro desde ${escapeHtml(memberSince)}` : ''}</p>
           </div>
+        </div>
+
+        <div class="rating-tier-card">
+          <div class="rating-tier-head">
+            <span class="rating-tier-name" style="color:${prog.tier.color};">${escapeHtml(prog.tier.name)}</span>
+            <span class="rating-pill ${pillCls}">${escapeHtml(pillLabel)}</span>
+          </div>
+          <div class="rating-tier-track" aria-hidden="true">
+            <div class="rating-tier-fill" style="width:${prog.pct}%;background:${prog.tier.color};"></div>
+          </div>
+          <span class="rating-tier-next">${escapeHtml(nextText)}${shielded ? ' · Derrotas suavizadas abaixo de 800 Elo' : provisional ? ` · ${PROVISIONAL_GAMES - account.stats.games} partidas restantes para calibrar` : ''}</span>
         </div>
 
         <div class="profile-stats-row">
@@ -551,9 +616,14 @@ export class AccountView {
 
         <form class="auth-form${this.subTab === 'edit' ? '' : ' hidden'}" data-edit-profile-form novalidate>
           <div class="auth-avatar-row">
-            <div class="avatar avatar-lg" data-edit-avatar-preview style="background:${editColorMeta.bg};color:${editColorMeta.fg};border-color:transparent;">${escapeHtml(avatarInitial(account.displayName))}</div>
+            <div class="avatar avatar-lg" data-edit-avatar-preview></div>
             <div class="auth-avatar-controls">
-              <span class="field-label">Cor do avatar</span>
+              <span class="field-label">Foto ou cor do avatar</span>
+              <div class="avatar-upload-actions">
+                <input id="edit-avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" />
+                <button type="button" class="btn btn-sm" id="edit-avatar-upload">${icons.camera()}<span>${this.editAvatarImage ? 'Alterar foto' : 'Enviar foto'}</span></button>
+                <button type="button" class="btn btn-sm btn-ghost${this.editAvatarImage ? '' : ' hidden'}" id="edit-avatar-remove">${icons.trash()}<span>Remover</span></button>
+              </div>
               <div class="avatar-swatch-row">${editSwatches}</div>
             </div>
           </div>
@@ -634,11 +704,57 @@ export class AccountView {
 
     this.bindPasswordToggles();
 
-    // Edit avatar preview
+    // Render dashboard & edit avatar safely via DOM properties
+    const dashAvatar = this.container.querySelector<HTMLElement>('[data-dash-avatar]');
+    const cur = getCurrentAccount();
+    if (dashAvatar && cur) {
+      renderAvatarElement(dashAvatar, {
+        displayName: cur.displayName,
+        avatarColor: cur.avatarColor,
+        avatarImage: cur.avatarImage,
+      });
+    }
+
+    // Edit avatar preview + upload/remove
     const editName = this.container.querySelector<HTMLInputElement>('#edit-display-name');
     const editPreview = this.container.querySelector<HTMLElement>('[data-edit-avatar-preview]');
-    editName?.addEventListener('input', () => {
-      if (editPreview) editPreview.textContent = avatarInitial(editName.value || 'J');
+    const syncEditPreview = (): void => {
+      if (!editPreview) return;
+      renderAvatarElement(editPreview, {
+        displayName: editName?.value || cur?.displayName || 'J',
+        avatarColor: this.editColor,
+        avatarImage: this.editAvatarImage,
+      });
+    };
+    syncEditPreview();
+    editName?.addEventListener('input', syncEditPreview);
+
+    const editFile = this.container.querySelector<HTMLInputElement>('#edit-avatar-file');
+    const editUploadBtn = this.container.querySelector<HTMLButtonElement>('#edit-avatar-upload');
+    const editRemoveBtn = this.container.querySelector<HTMLButtonElement>('#edit-avatar-remove');
+    editUploadBtn?.addEventListener('click', () => editFile?.click());
+    editFile?.addEventListener('change', async () => {
+      const file = editFile.files?.[0];
+      if (!file) return;
+      const res = await processAvatarFile(file);
+      editFile.value = '';
+      if (!res.ok) {
+        showToast(res.error, 'warn');
+        return;
+      }
+      this.editAvatarImage = res.dataUrl;
+      syncEditPreview();
+      editRemoveBtn?.classList.remove('hidden');
+      const labelSpan = editUploadBtn?.querySelector('span');
+      if (labelSpan) labelSpan.textContent = 'Alterar foto';
+      showToast('Foto carregada! Clique em Salvar alterações.', 'info');
+    });
+    editRemoveBtn?.addEventListener('click', () => {
+      this.editAvatarImage = null;
+      syncEditPreview();
+      editRemoveBtn.classList.add('hidden');
+      const labelSpan = editUploadBtn?.querySelector('span');
+      if (labelSpan) labelSpan.textContent = 'Enviar foto';
     });
 
     this.container.querySelectorAll<HTMLButtonElement>('[data-edit-color]').forEach((btn) => {
@@ -646,11 +762,7 @@ export class AccountView {
         const c = btn.dataset.editColor as AvatarColorId | undefined;
         if (!c) return;
         this.editColor = c;
-        const meta = getAvatarColorMeta(c);
-        if (editPreview) {
-          editPreview.style.background = meta.bg;
-          editPreview.style.color = meta.fg;
-        }
+        syncEditPreview();
         this.container.querySelectorAll<HTMLButtonElement>('[data-edit-color]').forEach((b) => {
           const active = b.dataset.editColor === c;
           b.classList.toggle('is-selected', active);
@@ -665,7 +777,11 @@ export class AccountView {
       e.preventDefault();
       const errEl = editForm.querySelector<HTMLElement>('[data-auth-error="edit"]');
       const nextName = editName?.value ?? '';
-      const res = updateCurrentAccount({ displayName: nextName, avatarColor: this.editColor });
+      const res = updateCurrentAccount({
+        displayName: nextName,
+        avatarColor: this.editColor,
+        avatarImage: this.editAvatarImage,
+      });
       if (!res.ok) {
         if (errEl) {
           errEl.textContent = res.error;

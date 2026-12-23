@@ -4,9 +4,9 @@ Aplicação web de xadrez com página inicial independente, arena exclusiva em `
 
 ## Jogar online
 
-- **Página inicial:** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/)
-- **Tabuleiro (arena):** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/xadrez.html](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/xadrez.html)
-- **Conta / Login:** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/conta.html](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/conta.html)
+- **Página inicial:** [https://mgcs11.github.io/Xadreex/xadrez-web/](https://mgcs11.github.io/Xadreex/xadrez-web/)
+- **Tabuleiro (arena):** [https://mgcs11.github.io/Xadreex/xadrez-web/xadrez.html](https://mgcs11.github.io/Xadreex/xadrez-web/xadrez.html)
+- **Conta / Login:** [https://mgcs11.github.io/Xadreex/xadrez-web/conta.html](https://mgcs11.github.io/Xadreex/xadrez-web/conta.html)
 
 ## Como executar localmente
 

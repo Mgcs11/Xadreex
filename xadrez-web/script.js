@@ -759,6 +759,28 @@
   const playerEloBadgeEl = document.getElementById("player-elo-badge");
   const eloNoteEl = document.getElementById("elo-note");
 
+  // Painel lateral (foco no tabuleiro)
+  const PANEL_HIDDEN_KEY = "xadrex-panel-hidden";
+  function applyPanelVisibility(hidden) {
+    if (layoutEl) layoutEl.classList.toggle("focus-mode", !!hidden);
+    if (sidePanelEl) sidePanelEl.classList.toggle("hidden-panel", !!hidden);
+    if (btnTogglePanel) {
+      btnTogglePanel.textContent = hidden ? "Mostrar painel" : "Ocultar painel";
+      btnTogglePanel.setAttribute("aria-expanded", hidden ? "false" : "true");
+      btnTogglePanel.title = hidden ? "Mostrar painel lateral" : "Ocultar painel lateral para focar no tabuleiro";
+    }
+  }
+  let panelHidden = false;
+  try { panelHidden = localStorage.getItem(PANEL_HIDDEN_KEY) === "1"; } catch {}
+  applyPanelVisibility(panelHidden);
+  if (btnTogglePanel) {
+    btnTogglePanel.addEventListener("click", () => {
+      panelHidden = !panelHidden;
+      applyPanelVisibility(panelHidden);
+      try { localStorage.setItem(PANEL_HIDDEN_KEY, panelHidden ? "1" : "0"); } catch {}
+    });
+  }
+
   // Perfil UI
   const btnSwitchProfile = document.getElementById("btn-switch-profile");
   const profileModal = document.getElementById("profile-modal");
@@ -804,6 +826,9 @@
   const togglePracticeMode = document.getElementById("toggle-practice-mode");
   const btnUpdateApp = document.getElementById("btn-update-app");
   const appVersionLabel = document.getElementById("app-version-label");
+  const btnTogglePanel = document.getElementById("btn-toggle-panel");
+  const layoutEl = document.querySelector(".layout");
+  const sidePanelEl = document.getElementById("side-panel");
 
   // Settings DOM
   const settingsModal = document.getElementById("settings-modal");

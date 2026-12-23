@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script>if(location.hostname.endsWith('github.io')&&!location.pathname.includes('/dist/'))location.replace('./dist/conta.html'+location.search+location.hash);</script>
+  <meta name="theme-color" content="#262522" />
+  <meta name="description" content="Crie sua conta no Xadreex, entre para acompanhar seu Elo, personalize seu avatar e acompanhe o histórico de partidas salvas localmente" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Xadreex — Conta</title>
+  <script type="module" crossorigin src="./assets/conta-BwTK-kpK.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/accountView-B_99bkqi.js">
+  <link rel="stylesheet" crossorigin href="./assets/accountView-Duc1VQuB.css">
+  <link rel="stylesheet" crossorigin href="./assets/conta-B-15QGSc.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="./index.html" class="brand-link" aria-label="Xadreex — Início">
+        <span class="brand-mark" id="brand-mark"></span>
+        <span>Xadreex</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Navegação principal">
+        <a href="./index.html" class="nav-link" id="nav-home">
+          <span>Início</span>
+        </a>
+        <a href="./xadrez.html" class="nav-link" id="nav-play">
+          <span>Jogar xadrez</span>
+        </a>
+        <a href="./conta.html" class="nav-link active" aria-current="page" id="nav-account">
+          <span>Conta</span>
+        </a>
+      </nav>
+
+      <div class="header-auth-area">
+        <div class="header-auth-guest" id="header-auth-guest">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-header-login">Entrar</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-signup">Criar conta</button>
+        </div>
+        <button type="button" class="profile-chip hidden" id="btn-header-profile" aria-label="Minha conta">
+          <span class="avatar" id="header-avatar">J</span>
+          <span class="profile-chip-name" id="header-name">Jogador</span>
+          <span class="profile-chip-elo" id="header-elo">800</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="account-page-main">
+    <div class="account-page-grid">
+      <section class="account-intro" aria-labelledby="account-intro-title">
+        <span class="account-kicker">Conta local Xadreex</span>
+        <h1 class="account-intro-title" id="account-intro-title">Salve seu progresso, Elo e histórico de partidas</h1>
+        <p class="account-intro-lead">
+          Crie uma conta gratuita em segundos para acompanhar sua evolução contra o computador, escolher seu avatar e manter seus resultados organizados.
+        </p>
+
+        <ul class="account-benefits">
+          <li>
+            <span class="account-benefit-icon" id="benefit-icon-1"></span>
+            <div>
+              <strong>Elo independente por conta</strong>
+              <span>Partidas contra o computador atualizam seu rating e histórico pessoal.</span>
+            </div>
+          </li>
+          <li>
+            <span class="account-benefit-icon" id="benefit-icon-2"></span>
+            <div>
+              <strong>Criptografia local PBKDF2-SHA256</strong>
+              <span>Sua senha é protegida com salt único e 100.000 iterações diretamente no navegador.</span>
+            </div>
+          </li>
+          <li>
+            <span class="account-benefit-icon" id="benefit-icon-3"></span>
+            <div>
+              <strong>Zero rastreamento externo</strong>
+              <span>Tudo permanece salvo neste dispositivo. Você também pode jogar como convidado a qualquer hora.</span>
+            </div>
+          </li>
+        </ul>
+
+        <div class="account-intro-actions">
+          <a href="./xadrez.html" class="btn">Jogar como convidado</a>
+          <a href="./index.html" class="btn btn-ghost">Voltar ao início</a>
+        </div>
+      </section>
+
+      <section class="panel account-page-panel" aria-label="Autenticação e gerenciamento da conta">
+        <div id="account-page-root"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>Xadreex — Regras oficiais FIDE · Contas protegidas localmente</span>
+      <a href="./xadrez.html" class="nav-link">Ir para o tabuleiro</a>
+    </div>
+  </footer>
+
+</body>
+</html>

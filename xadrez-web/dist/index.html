@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script>if(location.hostname.endsWith('github.io')&&!location.pathname.includes('/dist/'))location.replace('./dist/index.html'+location.search+location.hash);</script>
+  <meta name="theme-color" content="#262522" />
+  <meta name="description" content="Xadreex — Tabuleiro de xadrez para jogar contra o computador, localmente ou em sala online, com relógio independente e notação algébrica oficial" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Xadreex — Xadrez para navegador</title>
+  <script type="module" crossorigin src="./assets/main-ChtRkxDd.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/accountView-B_99bkqi.js">
+  <link rel="modulepreload" crossorigin href="./assets/themeStudioModal-BWwQY5BX.js">
+  <link rel="stylesheet" crossorigin href="./assets/accountView-Duc1VQuB.css">
+  <link rel="stylesheet" crossorigin href="./assets/main-BTPPlENH.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="./index.html" class="brand-link" aria-label="Xadreex — Início">
+        <span class="brand-mark" id="brand-mark"></span>
+        <span>Xadreex</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Navegação principal">
+        <a href="./index.html" class="nav-link active" aria-current="page" id="nav-home">
+          <span>Início</span>
+        </a>
+        <a href="./xadrez.html" class="nav-link" id="nav-play">
+          <span>Jogar xadrez</span>
+        </a>
+        <a href="./conta.html" class="nav-link" id="nav-account">
+          <span>Conta</span>
+        </a>
+      </nav>
+
+      <div class="header-auth-area">
+        <div class="header-auth-guest" id="header-auth-guest">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-header-login">Entrar</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-signup">Criar conta</button>
+        </div>
+        <button type="button" class="profile-chip hidden" id="btn-header-profile" aria-label="Abrir minha conta">
+          <span class="avatar" id="header-avatar">J</span>
+          <span class="profile-chip-name" id="header-name">Jogador</span>
+          <span class="profile-chip-elo" id="header-elo">800</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="home-main">
+    <section class="hero-scene" aria-labelledby="hero-title">
+      <div class="hero-media" aria-hidden="true">
+        <img
+          src="./hero-chess.jpg"
+          alt="Duas peças Staunton em nogueira e buxo sobre um tabuleiro escuro sob luz lateral suave"
+          width="1600"
+          height="900"
+          fetchpriority="high"
+          class="hero-img"
+        />
+      </div>
+      <div class="hero-inner">
+        <div class="hero-content">
+          <h1 id="hero-title" class="hero-title">Tabuleiro de torneio, pronto para a próxima partida</h1>
+          <p class="hero-lead">
+            Jogue contra o computador em cinco níveis offline, compartilhe o mesmo dispositivo ou convide por código para uma sala online com relógio independente e notação oficial
+          </p>
+          <div class="hero-actions">
+            <a href="./xadrez.html" class="btn btn-primary btn-lg" id="btn-hero-play">Jogar agora</a>
+            <button type="button" class="btn btn-lg" id="btn-hero-themes">Personalizar tema</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="home-container">
+      <section class="home-workspace" aria-label="Configurar nova partida e perfil">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Iniciar nova partida</h2>
+              <p class="panel-subtitle">Escolha o modo e o tempo para abrir direto na página do jogo</p>
+            </div>
+          </div>
+
+          <div class="mode-tabs" role="radiogroup" aria-label="Modo de jogo">
+            <button type="button" class="mode-tab is-selected" data-mode="ai" role="radio" aria-checked="true">
+              <span class="mode-tab-head" data-mode-icon="ai"><span class="mode-tab-dot" aria-hidden="true"></span></span>
+              <span>
+                <span class="mode-tab-title">Contra o computador</span>
+                <span class="mode-tab-sub">5 níveis offline</span>
+              </span>
+            </button>
+            <button type="button" class="mode-tab" data-mode="pvp" role="radio" aria-checked="false">
+              <span class="mode-tab-head" data-mode-icon="pvp"><span class="mode-tab-dot" aria-hidden="true"></span></span>
+              <span>
+                <span class="mode-tab-title">2 jogadores (local)</span>
+                <span class="mode-tab-sub">Mesmo dispositivo</span>
+              </span>
+            </button>
+            <button type="button" class="mode-tab" data-mode="online" role="radio" aria-checked="false">
+              <span class="mode-tab-head" data-mode-icon="online"><span class="mode-tab-dot" aria-hidden="true"></span></span>
+              <span>
+                <span class="mode-tab-title">Sala online</span>
+                <span class="mode-tab-sub">Convide por código</span>
+              </span>
+            </button>
+          </div>
+
+          <div class="launcher-grid" id="launcher-ai-options">
+            <div class="field">
+              <label class="field-label" for="launch-difficulty">Nível do computador</label>
+              <select id="launch-difficulty" class="select">
+                <option value="beginner">Iniciante (400)</option>
+                <option value="casual">Casual (800)</option>
+                <option value="intermediate" selected>Intermediário (1200)</option>
+                <option value="advanced">Avançado (1600)</option>
+                <option value="expert">Expert (2000)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="launch-color">Jogar com</label>
+              <select id="launch-color" class="select">
+                <option value="w" selected>Peças brancas</option>
+                <option value="b">Peças pretas</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="launch-pieces">Estilo das peças</label>
+              <select id="launch-pieces" class="select"></select>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Controle de tempo</span>
+            <div class="launcher-time-row" id="launcher-time-row" role="group" aria-label="Controle de tempo"></div>
+          </div>
+
+          <div class="launcher-footer">
+            <p class="launcher-note" id="launcher-summary">Computador (Intermediário) · Brancas · 10 min</p>
+            <button type="button" class="btn btn-primary btn-lg" id="btn-start-match">Abrir partida</button>
+          </div>
+        </div>
+
+        <aside class="panel" aria-label="Resumo da conta">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Sua conta</h2>
+              <p class="panel-subtitle" id="card-account-subtitle">Entre ou crie uma conta local</p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="btn-manage-profile">Gerenciar</button>
+          </div>
+
+          <div class="home-profile-top">
+            <div class="avatar avatar-lg" id="card-avatar">J</div>
+            <div style="min-width:0;flex:1;">
+              <p class="home-profile-name" id="card-name">Jogador</p>
+              <p class="home-profile-sub" id="card-sub">800 Elo · Casual</p>
+            </div>
+          </div>
+
+          <div class="profile-stats-row">
+            <div class="stat-box"><span class="stat-value" id="home-wins">0</span><span class="stat-label">Vitórias</span></div>
+            <div class="stat-box"><span class="stat-value" id="home-draws">0</span><span class="stat-label">Empates</span></div>
+            <div class="stat-box"><span class="stat-value" id="home-losses">0</span><span class="stat-label">Derrotas</span></div>
+          </div>
+
+          <div class="home-card-actions" id="home-card-guest-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-card-signup">Criar conta</button>
+            <button type="button" class="btn btn-sm" id="btn-card-login">Entrar</button>
+          </div>
+
+          <div class="home-card-actions hidden" id="home-card-auth-actions">
+            <a href="./conta.html" class="btn btn-sm">Ver histórico</a>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-card-logout">Sair</button>
+          </div>
+
+          <p class="home-profile-note" id="home-card-note">
+            Salve seu Elo e suas partidas criando uma conta protegida neste navegador
+          </p>
+        </aside>
+      </section>
+
+      <section class="themes-strip" aria-labelledby="themes-strip-title">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title" id="themes-strip-title">Temas de tabuleiro</h2>
+            <p class="panel-subtitle">Selecione um visual para salvar como padrão do jogo</p>
+          </div>
+          <button type="button" class="btn btn-sm" id="btn-open-theme-studio">Personalizar tudo</button>
+        </div>
+        <div class="themes-strip-grid" id="home-themes-grid"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>Xadreex — Regras oficiais FIDE · Arraste, clique ou teclado</span>
+      <a href="./xadrez.html" class="nav-link">Ir para o tabuleiro</a>
+    </div>
+  </footer>
+
+</body>
+</html>

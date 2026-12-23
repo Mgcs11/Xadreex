@@ -1,0 +1,26 @@
+{
+  "name": "Xadreex",
+  "short_name": "Xadreex",
+  "description": "Jogue xadrez com drag-and-drop, regras oficiais, relógio, IA em Web Worker e temas personalizáveis.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#302e2b",
+  "theme_color": "#262522",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

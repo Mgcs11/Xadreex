@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script>if(location.hostname.endsWith('github.io')&&!location.pathname.includes('/dist/'))location.replace('./dist/xadrez.html'+location.search+location.hash);</script>
+  <meta name="theme-color" content="#262522" />
+  <meta name="description" content="Arena do Xadreex — jogue xadrez com drag-and-drop, regras oficiais FIDE, relógio independente, histórico algébrico e temas" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Xadreex — Partida</title>
+  <script type="module" crossorigin src="./assets/xadrez-Badc0PW8.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/accountView-B_99bkqi.js">
+  <link rel="modulepreload" crossorigin href="./assets/themeStudioModal-BWwQY5BX.js">
+  <link rel="stylesheet" crossorigin href="./assets/accountView-Duc1VQuB.css">
+  <link rel="stylesheet" crossorigin href="./assets/xadrez-BHNRfXSJ.css">
+</head>
+<body class="chess-page">
+  <a href="#board" class="skip-link">Pular para o tabuleiro</a>
+
+  <header class="arena-header">
+    <div class="arena-header-inner">
+      <div class="arena-brand-group">
+        <a href="./index.html" class="btn btn-ghost btn-sm" id="btn-back-home" aria-label="Voltar para a página inicial">
+          <span class="btn-label">Início</span>
+        </a>
+        <span class="brand-mark" id="arena-brand-mark" aria-hidden="true"></span>
+        <div class="arena-heading-wrap">
+          <h1 class="arena-title">Xadreex</h1>
+          <p class="arena-subtitle" id="arena-subtitle">Computador · Intermediário · 10 min</p>
+        </div>
+      </div>
+
+      <div class="arena-actions">
+        <button type="button" class="btn btn-sm" id="btn-open-themes" aria-label="Selecionar temas">
+          <span class="btn-label">Temas</span>
+        </button>
+        <button type="button" class="btn btn-sm" id="btn-open-settings" aria-label="Abrir configurações">
+          <span class="btn-label">Configurações</span>
+        </button>
+        <button type="button" class="profile-chip" id="btn-open-profile" aria-label="Abrir conta">
+          <span class="avatar" id="arena-avatar">J</span>
+          <span class="profile-chip-elo" id="arena-elo">800</span>
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-new-game" aria-label="Nova partida">
+          <span class="btn-label">Nova partida</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="arena-main">
+    <section class="board-column" aria-label="Tabuleiro de xadrez">
+      <div class="board-column-inner">
+        <!-- Top player (opponent relative to board orientation) -->
+        <div class="player-bar" id="top-player-bar">
+          <div class="player-info">
+            <span class="player-piece-badge is-black" id="top-piece-badge" aria-hidden="true"></span>
+            <div class="player-text">
+              <div class="player-name-row">
+                <span class="player-turn-dot" aria-hidden="true"></span>
+                <span class="player-name" id="top-player-name">Computador (1200)</span>
+                <span class="thinking-pill hidden" id="ai-thinking-pill">
+                  <span class="thinking-spinner" aria-hidden="true"></span>
+                  Pensando
+                </span>
+              </div>
+              <div class="player-captured" id="top-captured"></div>
+            </div>
+          </div>
+          <div class="clock-readout" id="top-clock" aria-live="off">--:--</div>
+        </div>
+
+        <!-- Square interactive chessboard with optional review eval bar -->
+        <div class="board-stage-row">
+          <div class="eval-bar hidden" id="eval-bar" aria-label="Barra de avaliação">
+            <div class="eval-bar-fill" id="eval-bar-fill" style="height:50%"></div>
+            <span class="eval-bar-label" id="eval-bar-label">0.0</span>
+          </div>
+          <div class="board-stage" id="board-stage">
+            <div id="board" class="board" role="grid" aria-label="Tabuleiro de xadrez"></div>
+            <svg id="board-arrows" class="board-arrows" viewBox="0 0 800 800" aria-hidden="true"></svg>
+
+            <!-- Pause overlay -->
+            <div id="pause-overlay" class="board-overlay hidden" role="dialog" aria-modal="false" aria-label="Partida pausada">
+              <div class="overlay-card">
+                <div class="overlay-icon" id="pause-overlay-icon"></div>
+                <h2 class="overlay-title">Partida pausada</h2>
+                <p class="overlay-subtitle">O relógio está parado</p>
+                <div class="overlay-actions">
+                  <button type="button" class="btn btn-primary" id="btn-resume-overlay">Retomar</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Game over overlay -->
+            <div id="result-overlay" class="board-overlay hidden" role="region" aria-live="polite" aria-label="Resultado da partida">
+              <div class="overlay-card" id="result-card">
+                <div class="overlay-icon" id="result-icon"></div>
+                <h2 class="overlay-title" id="result-title">Fim de partida</h2>
+                <p class="overlay-subtitle" id="result-subtitle"></p>
+                <div class="overlay-actions overlay-actions-stack">
+                  <button type="button" class="btn btn-primary" id="btn-review-result">Revisar partida</button>
+                  <div class="overlay-actions-row">
+                    <button type="button" class="btn" id="btn-dismiss-result">Ver tabuleiro</button>
+                    <button type="button" class="btn" id="btn-result-new">Nova partida</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom player -->
+        <div class="player-bar" id="bottom-player-bar">
+          <div class="player-info">
+            <span class="player-piece-badge is-white" id="bottom-piece-badge" aria-hidden="true"></span>
+            <div class="player-text">
+              <div class="player-name-row">
+                <span class="player-turn-dot" aria-hidden="true"></span>
+                <span class="player-name" id="bottom-player-name">Brancas</span>
+                <span class="player-tag hidden" id="bottom-player-tag">Brancas</span>
+              </div>
+              <div class="player-captured" id="bottom-captured"></div>
+            </div>
+          </div>
+          <div class="clock-readout" id="bottom-clock" aria-live="off">--:--</div>
+        </div>
+
+        <!-- History review indicator -->
+        <div id="viewing-banner" class="viewing-banner hidden">
+          <span>Visualizando lance anterior do histórico</span>
+          <button type="button" class="btn btn-sm" id="btn-return-latest">Voltar ao atual</button>
+        </div>
+
+        <!-- Primary game controls -->
+        <div class="board-controls" role="group" aria-label="Controles da partida">
+          <button type="button" class="btn" id="btn-undo" title="Desfazer lance"><span>Desfazer</span></button>
+          <button type="button" class="btn" id="btn-redo" title="Refazer lance"><span>Refazer</span></button>
+          <button type="button" class="btn" id="btn-flip" title="Alternar orientação do tabuleiro"><span>Virar</span></button>
+          <button type="button" class="btn" id="btn-pause" title="Pausar ou retomar relógio"><span id="btn-pause-label">Pausar</span></button>
+          <button type="button" class="btn" id="btn-hint" title="Ver sugestão de lance"><span>Dica</span></button>
+          <button type="button" class="btn btn-danger" id="btn-resign" title="Abandonar partida"><span>Abandonar</span></button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side-panel" aria-label="Painel da partida">
+      <section class="side-card" aria-label="Status da partida">
+        <div class="side-card-head">
+          <h2 class="side-card-title">Status</h2>
+          <span class="badge" id="turn-badge">Lance 1</span>
+        </div>
+        <div class="status-row" aria-live="polite">
+          <span class="turn-indicator" id="turn-indicator" aria-hidden="true"></span>
+          <span class="status-text" id="status-text">Vez das brancas</span>
+        </div>
+        <p class="status-hint" id="status-hint">Arraste ou clique em uma peça para mover</p>
+        <button type="button" class="btn btn-primary btn-sm hidden" id="btn-open-review" style="width:100%;">Revisar partida</button>
+
+        <div class="side-match-controls">
+          <div class="field">
+            <label class="field-label" for="mode-select">Modo</label>
+            <select id="mode-select" class="select">
+              <option value="ai">Computador</option>
+              <option value="pvp">2 jogadores</option>
+              <option value="online">Sala online</option>
+            </select>
+          </div>
+          <div class="field" id="difficulty-field">
+            <label class="field-label" for="difficulty-select">Nível IA</label>
+            <select id="difficulty-select" class="select">
+              <option value="beginner">Iniciante (400)</option>
+              <option value="casual">Casual (800)</option>
+              <option value="intermediate" selected>Intermediário (1200)</option>
+              <option value="advanced">Avançado (1600)</option>
+              <option value="expert">Expert (2000)</option>
+            </select>
+          </div>
+          <div class="field" id="color-field">
+            <label class="field-label" for="color-select">Sua cor</label>
+            <select id="color-select" class="select">
+              <option value="w" selected>Brancas</option>
+              <option value="b">Pretas</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="time-select">Relógio</label>
+            <select id="time-select" class="select"></select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Online room card (hidden unless mode === online) -->
+      <section class="side-card online-card hidden" id="online-card" aria-label="Sala online">
+        <div class="side-card-head">
+          <h2 class="side-card-title">Sala online</h2>
+          <span class="badge" id="online-badge">Offline</span>
+        </div>
+        <div class="online-fields">
+          <div class="field">
+            <label class="field-label" for="online-name">Seu nome</label>
+            <input id="online-name" class="input" type="text" maxlength="20" placeholder="Jogador" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="online-room">Código</label>
+            <input id="online-room" class="input" type="text" maxlength="10" placeholder="ABC123" />
+          </div>
+        </div>
+        <div class="online-buttons">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-create-room">Criar sala</button>
+          <button type="button" class="btn btn-sm" id="btn-join-room">Entrar</button>
+          <button type="button" class="btn btn-sm" id="btn-copy-link">Copiar link</button>
+          <button type="button" class="btn btn-sm btn-danger" id="btn-leave-room">Sair</button>
+        </div>
+        <p class="online-status" id="online-status">Crie uma sala ou digite um código para jogar com outra pessoa</p>
+      </section>
+
+      <!-- Post-game move reviewer (hidden until user clicks Revisar partida) -->
+      <section class="side-card review-panel hidden" id="review-panel" aria-label="Revisão da partida"></section>
+
+      <!-- Move history & PGN card -->
+      <section class="side-card" aria-label="Histórico de movimentos">
+        <div class="side-card-head">
+          <h2 class="side-card-title">Histórico</h2>
+          <span class="badge" id="move-count-badge">0 lances</span>
+        </div>
+
+        <div class="history-box" id="history-list" role="log" aria-label="Lista de lances">
+          <p class="history-empty">Nenhum lance registrado</p>
+        </div>
+
+        <div class="history-nav" role="group" aria-label="Navegar pelo histórico">
+          <button type="button" class="btn btn-sm" id="btn-nav-first" aria-label="Ir para a posição inicial"></button>
+          <button type="button" class="btn btn-sm" id="btn-nav-prev" aria-label="Lance anterior"></button>
+          <span class="history-pos" id="nav-position">0 / 0</span>
+          <button type="button" class="btn btn-sm" id="btn-nav-next" aria-label="Próximo lance"></button>
+          <button type="button" class="btn btn-sm" id="btn-nav-last" aria-label="Ir para o último lance"></button>
+        </div>
+
+        <div class="pgn-actions">
+          <button type="button" class="btn btn-sm" id="btn-copy-pgn">Copiar PGN</button>
+          <button type="button" class="btn btn-sm" id="btn-export-pgn">Exportar .pgn</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+</body>
+</html>

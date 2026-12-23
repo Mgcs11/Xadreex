@@ -371,7 +371,7 @@
   }
 
   function createRoom() {
-    if (!window.Peer) { setOnlineStatus("Biblioteca de conexão online não carregou. Verifique sua internet.", "err"); return; }
+    if (!window.Peer) { setOnlineStatus("Multiplayer online indisponível neste navegador/conexão (PeerJS não carregou). Use o modo contra o computador ou 2 jogadores local.", "err"); return; }
     const name = (onlineNameInput.value || (getCurrentProfile() && getCurrentProfile().name) || "Jogador").trim().slice(0, 20) || "Jogador";
     let code = (onlineRoomInput.value || randomRoomCode()).trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
     if (!code) code = randomRoomCode();

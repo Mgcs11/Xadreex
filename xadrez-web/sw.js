@@ -1,9 +1,10 @@
-const CACHE_NAME = 'xadrex-v2';
+const CACHE_NAME = 'xadrex-v4';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './script.js',
+  './script.js?v=20260412-fix1',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png'
@@ -11,7 +12,9 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.allSettled(ASSETS.map((asset) => cache.add(asset)));
+    }).then(() => self.skipWaiting())
   );
 });
 

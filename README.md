@@ -15,10 +15,10 @@ Repositório dedicado aos meus próximos estudos e experimentos com **Python** e
 Aplicação web de xadrez reconstruída em **Vite + TypeScript** com visual verde estilo Chess.com, regras oficiais FIDE via `chess.js`, IA local em Web Worker e contas locais com PBKDF2-SHA256.
 
 ### Jogar online (GitHub Pages)
-- **Site oficial:** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/)
-- **Link curto da raiz:** [https://mgcs11.github.io/Artificial-Inteligence/](https://mgcs11.github.io/Artificial-Inteligence/)
-- **Tabuleiro (arena):** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/xadrez.html](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/xadrez.html)
-- **Conta / Login:** [https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/conta.html](https://mgcs11.github.io/Artificial-Inteligence/xadrez-web/conta.html)
+- **Site oficial:** [https://mgcs11.github.io/Xadreex/xadrez-web/](https://mgcs11.github.io/Xadreex/xadrez-web/)
+- **Link curto da raiz:** [https://mgcs11.github.io/Xadreex/](https://mgcs11.github.io/Xadreex/)
+- **Tabuleiro (arena):** [https://mgcs11.github.io/Xadreex/xadrez-web/xadrez.html](https://mgcs11.github.io/Xadreex/xadrez-web/xadrez.html)
+- **Conta / Login:** [https://mgcs11.github.io/Xadreex/xadrez-web/conta.html](https://mgcs11.github.io/Xadreex/xadrez-web/conta.html)
 
 ### Como rodar localmente
 ```bash

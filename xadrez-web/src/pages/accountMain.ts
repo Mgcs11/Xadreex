@@ -3,8 +3,10 @@ import '../styles/base.css';
 import '../styles/account.css';
 
 import { icons } from '../assets/icons';
-import { getActivePlayerIdentity, getAvatarColorMeta } from '../services/auth';
-import { avatarInitial, loadProfileStore } from '../services/profiles';
+import { getActivePlayerIdentity } from '../services/auth';
+import { renderAvatarElement } from '../services/avatarImage';
+import { loadProfileStore } from '../services/profiles';
+import { formatRatingDisplay } from '../services/rating';
 import { applyThemeToElement, loadSettings } from '../services/settings';
 import { AccountView, type AuthTabId } from '../ui/accountView';
 
@@ -38,13 +40,13 @@ function renderHeader(): void {
   chip?.classList.toggle('hidden', !identity.isAuthenticated);
 
   if (identity.isAuthenticated && avatar && name && elo) {
-    const color = getAvatarColorMeta(identity.avatarColor);
-    avatar.textContent = avatarInitial(identity.displayName);
-    avatar.style.background = color.bg;
-    avatar.style.color = color.fg;
-    avatar.style.borderColor = 'transparent';
+    renderAvatarElement(avatar, {
+      displayName: identity.displayName,
+      avatarColor: identity.avatarColor,
+      avatarImage: identity.avatarImage,
+    });
     name.textContent = identity.displayName;
-    elo.textContent = String(identity.elo);
+    elo.textContent = formatRatingDisplay(identity.elo, identity.stats.games);
   }
 }
 

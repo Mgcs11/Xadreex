@@ -30,13 +30,13 @@ import {
 import { OnlinePeerService, type OnlineMessage, type OnlineStatusKind } from '../services/onlinePeer';
 import {
   getActivePlayerIdentity,
-  getAvatarColorMeta,
-  recordActivePlayerResult,
+  recordActivePlayerResultDetailed,
 } from '../services/auth';
+import { isSafeAvatarDataUrl, renderAvatarElement } from '../services/avatarImage';
 import {
-  avatarInitial,
   loadProfileStore,
 } from '../services/profiles';
+import { formatRatingDisplay } from '../services/rating';
 import {
   applyThemeToElement,
   getTimeControlMs,
@@ -80,6 +80,7 @@ let pendingPromotion = false;
 let resultDismissed = false;
 let eloAppliedForGame = false;
 let lastEloDelta = 0;
+let lastRatingNote = '';
 let reviewReport: GameReviewReport | null = null;
 let reviewOpen = false;
 let reviewLoading = false;
@@ -229,7 +230,7 @@ function handleGameOverEffects(over: GameOverState): void {
   if (!eloAppliedForGame) {
     const oppElo = mode === 'ai' ? DIFFICULTIES[difficulty].elo : getActivePlayerIdentity(profileStore).elo;
     const oppName = mode === 'ai' ? `Computador (${oppElo})` : getOpponentName(otherColor(playerColor));
-    lastEloDelta = recordActivePlayerResult(profileStore, {
+    const res = recordActivePlayerResultDetailed(profileStore, {
       over,
       playerColor,
       opponentName: oppName,
@@ -237,6 +238,8 @@ function handleGameOverEffects(over: GameOverState): void {
       mode,
       plyCount: controller.getPlyCount(),
     });
+    lastEloDelta = res.delta;
+    lastRatingNote = res.note;
     eloAppliedForGame = true;
     renderHeaderProfile();
   }
@@ -608,13 +611,13 @@ function renderHeaderProfile(): void {
   const avatar = document.getElementById('arena-avatar');
   const elo = document.getElementById('arena-elo');
   if (avatar) {
-    const color = getAvatarColorMeta(identity.avatarColor);
-    avatar.textContent = avatarInitial(identity.displayName);
-    avatar.style.background = color.bg;
-    avatar.style.color = color.fg;
-    avatar.style.borderColor = 'transparent';
+    renderAvatarElement(avatar, {
+      displayName: identity.displayName,
+      avatarColor: identity.avatarColor,
+      avatarImage: identity.avatarImage,
+    });
   }
-  if (elo) elo.textContent = String(identity.elo);
+  if (elo) elo.textContent = formatRatingDisplay(identity.elo, identity.stats.games);
 }
 
 function renderTimeSelect(): void {
@@ -774,6 +777,31 @@ function renderPlayersAndClocks(): void {
     bottomTag.textContent = bottomColorName;
     bottomTag.classList.toggle('hidden', mode === 'pvp' || bottomLabel === bottomColorName);
   }
+
+  const identity = getActivePlayerIdentity(profileStore);
+  const updateMiniAvatar = (nameEl: HTMLElement | null, isMe: boolean): void => {
+    const row = nameEl?.parentElement;
+    if (!row) return;
+    let mini = row.querySelector<HTMLImageElement>('img.player-mini-avatar');
+    if (isMe && isSafeAvatarDataUrl(identity.avatarImage)) {
+      if (!mini) {
+        mini = document.createElement('img');
+        mini.className = 'player-mini-avatar';
+        mini.alt = '';
+        mini.decoding = 'async';
+        row.insertBefore(mini, nameEl);
+      }
+      if (mini.getAttribute('src') !== identity.avatarImage) {
+        mini.src = identity.avatarImage;
+      }
+    } else if (mini) {
+      mini.remove();
+    }
+  };
+  const topIsMe = mode === 'ai' ? topColor === playerColor : mode === 'online' && topColor === online.myColor();
+  const bottomIsMe = mode === 'ai' ? bottomColor === playerColor : mode === 'online' && bottomColor === online.myColor();
+  updateMiniAvatar(topName, topIsMe);
+  updateMiniAvatar(bottomName, bottomIsMe);
 
   const thinkPill = document.getElementById('ai-thinking-pill');
   if (thinkPill) {
@@ -964,7 +992,7 @@ function renderResultOverlay(): void {
 
   if (mode === 'ai' && eloAppliedForGame) {
     const sign = lastEloDelta >= 0 ? '+' : '';
-    subtitle += ` (${sign}${lastEloDelta} Elo)`;
+    subtitle += ` (${sign}${lastEloDelta} Elo${lastRatingNote ? ` · ${lastRatingNote}` : ''})`;
   }
 
   resultCard.className = `overlay-card ${tone}`;
@@ -1096,6 +1124,7 @@ function startNewGameInternal(broadcastOnline = true): void {
   resultDismissed = false;
   eloAppliedForGame = false;
   lastEloDelta = 0;
+  lastRatingNote = '';
 
   const tc = getTimeControlMs(settings);
   controller.reset({ initialClockMs: tc.initialMs });

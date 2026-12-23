@@ -7,14 +7,19 @@ import type { PieceStyleId } from '../assets/pieces';
 import { DIFFICULTIES, type Color, type DifficultyId, type GameMode } from '../chess/types';
 import {
   getActivePlayerIdentity,
-  getAvatarColorMeta,
   logoutAccount,
 } from '../services/auth';
+import { renderAvatarElement } from '../services/avatarImage';
 import {
-  avatarInitial,
-  describeElo,
   loadProfileStore,
 } from '../services/profiles';
+import {
+  formatRatingDisplay,
+  getRatingProgress,
+  isBeginnerProtected,
+  isProvisionalRating,
+  PROVISIONAL_GAMES,
+} from '../services/rating';
 import {
   applyThemeToElement,
   BOARD_THEMES,
@@ -59,8 +64,10 @@ function applyIcons(): void {
 
 function renderProfiles(): void {
   const identity = getActivePlayerIdentity(profileStore);
-  const initial = avatarInitial(identity.displayName);
-  const colorMeta = getAvatarColorMeta(identity.avatarColor);
+  const prog = getRatingProgress(identity.elo);
+  const ratingText = formatRatingDisplay(identity.elo, identity.stats.games);
+  const provisional = isProvisionalRating(identity.stats.games);
+  const shielded = isBeginnerProtected(identity.elo);
 
   const guestBox = document.getElementById('header-auth-guest');
   const chip = document.getElementById('btn-header-profile');
@@ -71,13 +78,14 @@ function renderProfiles(): void {
   const hName = document.getElementById('header-name');
   const hElo = document.getElementById('header-elo');
   if (hAvatar) {
-    hAvatar.textContent = initial;
-    hAvatar.style.background = colorMeta.bg;
-    hAvatar.style.color = colorMeta.fg;
-    hAvatar.style.borderColor = 'transparent';
+    renderAvatarElement(hAvatar, {
+      displayName: identity.displayName,
+      avatarColor: identity.avatarColor,
+      avatarImage: identity.avatarImage,
+    });
   }
   if (hName) hName.textContent = identity.displayName;
-  if (hElo) hElo.textContent = String(identity.elo);
+  if (hElo) hElo.textContent = ratingText;
 
   const cAvatar = document.getElementById('card-avatar');
   const cName = document.getElementById('card-name');
@@ -89,16 +97,43 @@ function renderProfiles(): void {
   const authActions = document.getElementById('home-card-auth-actions');
 
   if (cAvatar) {
-    cAvatar.textContent = initial;
-    cAvatar.style.background = colorMeta.bg;
-    cAvatar.style.color = colorMeta.fg;
-    cAvatar.style.borderColor = 'transparent';
+    renderAvatarElement(cAvatar, {
+      displayName: identity.displayName,
+      avatarColor: identity.avatarColor,
+      avatarImage: identity.avatarImage,
+    });
   }
   if (cName) cName.textContent = identity.displayName;
   if (cSub) {
     cSub.textContent = identity.username
-      ? `@${identity.username} · ${identity.elo} Elo`
-      : `${identity.elo} Elo · ${describeElo(identity.elo)}`;
+      ? `@${identity.username} · ${ratingText} Elo`
+      : `${ratingText} Elo · ${prog.tier.name}`;
+  }
+
+  const tierEl = document.getElementById('home-rating-tier');
+  const badgeEl = document.getElementById('home-rating-badge');
+  const barEl = document.getElementById('home-rating-bar');
+  const nextEl = document.getElementById('home-rating-next');
+  if (tierEl) {
+    tierEl.textContent = prog.tier.name;
+    tierEl.style.color = prog.tier.color;
+  }
+  if (badgeEl) {
+    badgeEl.textContent = shielded
+      ? 'Escudo de iniciante'
+      : provisional
+        ? `Calibração ${identity.stats.games}/${PROVISIONAL_GAMES}`
+        : prog.tier.name;
+    badgeEl.className = `rating-pill${shielded ? ' is-shield' : provisional ? ' is-calibration' : ''}`;
+  }
+  if (barEl) {
+    barEl.style.width = `${prog.pct}%`;
+    barEl.style.background = prog.tier.color;
+  }
+  if (nextEl) {
+    nextEl.textContent = prog.nextTier
+      ? `${prog.pointsToNext} pts para ${prog.nextTier.name}`
+      : 'Liga máxima alcançada';
   }
   if (cSubtitle) {
     cSubtitle.textContent = identity.isAuthenticated

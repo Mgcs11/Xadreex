@@ -10,13 +10,15 @@ import {
   hashPassword,
   loginAccount,
   logoutAccount,
+  recordActivePlayerResult,
+  recordActivePlayerResultDetailed,
   registerAccount,
   SESSION_STORAGE_KEY,
   updateCurrentAccount,
   type StoredAccount,
 } from '../src/services/auth';
+import { isSafeAvatarDataUrl } from '../src/services/avatarImage';
 import { loadProfileStore } from '../src/services/profiles';
-import { recordActivePlayerResult } from '../src/services/auth';
 
 describe('Sistema de contas local com hash criptográfico', () => {
   beforeEach(() => {
@@ -243,5 +245,50 @@ describe('Sistema de contas local com hash criptográfico', () => {
     expect(updated?.recentMatches).toHaveLength(1);
     expect(updated?.recentMatches[0]?.opponentName).toBe('Computador (1200)');
     expect(updated?.recentMatches[0]?.eloDelta).toBe(delta);
+  });
+
+  it('persiste, atualiza e remove foto de perfil personalizada e rejeita URLs inválidas/XSS', async () => {
+    const validPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    expect(isSafeAvatarDataUrl(validPng)).toBe(true);
+    expect(isSafeAvatarDataUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeAvatarDataUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false);
+
+    const reg = await registerAccount({
+      displayName: 'Sofia Dama',
+      username: 'sofia_d',
+      email: 'sofia@xadreex.local',
+      password: 'strongPassword1',
+      confirmPassword: 'strongPassword1',
+      avatarImage: validPng,
+      initialElo: 400,
+    });
+    expect(reg.ok).toBe(true);
+    if (!reg.ok) return;
+    expect(reg.data.avatarImage).toBe(validPng);
+
+    // Rejects malicious avatar update
+    const bad = updateCurrentAccount({ avatarImage: 'javascript:alert(1)' });
+    expect(bad.ok).toBe(false);
+    expect(getCurrentAccount()?.avatarImage).toBe(validPng);
+
+    // Removes avatar cleanly
+    const removed = updateCurrentAccount({ avatarImage: null });
+    expect(removed.ok).toBe(true);
+    expect(getCurrentAccount()?.avatarImage).toBeNull();
+
+    // Records Beginner Shield loss note
+    const guestStore = loadProfileStore();
+    const lossRes = recordActivePlayerResultDetailed(guestStore, {
+      over: { type: 'checkmate', winner: 'b', reason: 'Xeque-mate' },
+      playerColor: 'w',
+      opponentName: 'Computador (800)',
+      opponentElo: 800,
+      mode: 'ai',
+      plyCount: 16,
+    });
+    expect(lossRes.note).toBe('Escudo de iniciante');
+    expect(lossRes.delta).toBeGreaterThanOrEqual(-6);
+    expect(getCurrentAccount()?.recentMatches[0]?.ratingNote).toBe('Escudo de iniciante');
   });
 });

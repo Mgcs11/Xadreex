@@ -594,6 +594,7 @@
   function applyEloForGame(over) {
     if (!over || state.eloApplied) return;
     if (state.mode !== "ai") return;
+    if (isPracticeMode()) return;
     // só conta se houve pelo menos um lance de cada lado (evita abandono imediato)
     if (state.history.length < 2) return;
 
@@ -796,6 +797,13 @@
   const btnNavEnd = document.getElementById("btn-nav-end");
   const btnHint = document.getElementById("btn-hint");
   const navPositionEl = document.getElementById("nav-position");
+  const btnUndo = document.getElementById("btn-undo");
+  const btnRedo = document.getElementById("btn-redo");
+  const btnCopyPgn = document.getElementById("btn-copy-pgn");
+  const btnCopyFen = document.getElementById("btn-copy-fen");
+  const togglePracticeMode = document.getElementById("toggle-practice-mode");
+  const btnUpdateApp = document.getElementById("btn-update-app");
+  const appVersionLabel = document.getElementById("app-version-label");
 
   // Settings DOM
   const settingsModal = document.getElementById("settings-modal");
@@ -848,7 +856,7 @@
       lastMove: null,
       flipped: false,
       pendingPromotion: null,
-      mode: modeSelect.value,          // "ai" | "pvp"
+      mode: modeSelect.value,          // "ai" | "pvp" | "online"
       difficulty: difficultySelect.value,
       playerColor: playerColorSelect.value, // "w" | "b"
       aiThinking: false,
@@ -870,6 +878,7 @@
   let clockInterval = null;
   let hintMove = null;
   let hintMessage = "";
+  let practiceMode = false;
 
   // ------------------------------------------------------------
   // Utilitários
@@ -927,6 +936,23 @@
     return state.viewIndex >= state.positions.length - 1;
   }
 
+  function isPracticeMode() {
+    return !!practiceMode && (state.mode === "ai" || state.mode === "pvp");
+  }
+
+  function canUndo() {
+    if (state.pendingPromotion || state.aiThinking) return false;
+    if (state.mode === "online") return false;
+    if (!viewingLatest()) return state.viewIndex > 0;
+    return state.history.length > 0 && state.viewIndex > 0;
+  }
+
+  function canRedo() {
+    if (state.pendingPromotion || state.aiThinking) return false;
+    if (state.mode === "online") return false;
+    return state.viewIndex < (state.positions.length - 1);
+  }
+
   function pushPositionSnapshot() {
     // descarta "futuro" se estivermos vendo antigo (não deveria acontecer em jogada normal)
     if (state.viewIndex < state.positions.length - 1) {
@@ -936,19 +962,73 @@
     state.viewIndex = state.positions.length - 1;
   }
 
+  function restoreStateFromSnapshot(index) {
+    const snap = state.positions[Math.max(0, Math.min(index, state.positions.length - 1))];
+    if (!snap) return;
+    state.board = cloneBoard(snap.board);
+    state.turn = snap.turn;
+    state.castling = cloneCastling(snap.castling);
+    state.enPassant = snap.enPassant ? { ...snap.enPassant } : null;
+    state.lastMove = cloneMove(snap.lastMove);
+    state.capturedByWhite = snap.capturedByWhite.slice();
+    state.capturedByBlack = snap.capturedByBlack.slice();
+    state.gameOver = snap.gameOver ? { ...snap.gameOver } : null;
+    state.clocks = { ...(snap.clocks || state.clocks) };
+    state.selected = null;
+    state.legalMoves = [];
+    state.pendingPromotion = null;
+  }
+
   function goToPosition(index) {
     const max = state.positions.length - 1;
     const target = Math.max(0, Math.min(max, index));
     state.viewIndex = target;
     state.selected = null;
     state.legalMoves = [];
-    // ao voltar para o presente, retoma relógio se aplicável
+    state.pendingPromotion = null;
     if (viewingLatest()) {
+      restoreStateFromSnapshot(target);
       maybeStartClock();
     } else {
       pauseClock();
     }
     render();
+  }
+
+  function undoMove() {
+    if (state.pendingPromotion || state.aiThinking) return;
+    clearHint();
+    if (state.mode === "online") { setOnlineStatus("Desfazer ainda não está disponível no modo online.", "warn"); return; }
+
+    if (!viewingLatest()) { goToPosition(state.viewIndex - 1); return; }
+
+    let target = Math.max(0, state.viewIndex - 1);
+    if (state.mode === "ai") {
+      const last = state.history[state.history.length - 1];
+      if (last && last.color !== state.playerColor && state.viewIndex >= 2) {
+        target = state.viewIndex - 2; // desfaz resposta da IA + seu lance
+      }
+    }
+
+    state.positions = state.positions.slice(0, target + 1);
+    state.history = state.history.slice(0, target);
+    state.viewIndex = target;
+    restoreStateFromSnapshot(target);
+    state.gameOver = null;
+    state.eloApplied = false;
+    state.lastEloDelta = 0;
+    promotionModal.classList.add("hidden");
+    hideResultOverlay();
+    maybeStartClock();
+    render();
+  }
+
+  function redoMove() {
+    if (state.pendingPromotion || state.aiThinking) return;
+    if (state.mode === "online") { setOnlineStatus("Refazer não está disponível no modo online.", "warn"); return; }
+    if (!canRedo()) return;
+    clearHint();
+    goToPosition(state.viewIndex + 1);
   }
 
   function configForUI() {
@@ -2372,7 +2452,9 @@
     blackLabelEl.textContent = labels.b;
     if (eloNoteEl) {
       if (state.mode === "ai") {
-        if (state.gameOver && state.eloApplied) {
+        if (isPracticeMode()) {
+          eloNoteEl.textContent = `Modo treino ativo: partidas contra o computador não alteram seu Elo. Nível atual: ${describeElo(playerElo)}.`;
+        } else if (state.gameOver && state.eloApplied) {
           const d = state.lastEloDelta;
           const sign = d > 0 ? "+" : "";
           const resText = state.gameOver.type === "stalemate"
@@ -2440,6 +2522,73 @@
     }
   }
 
+  function boardToFen(board, turn, castling, enPassant) {
+    const rows = [];
+    for (let r = 0; r < 8; r++) {
+      let empty = 0;
+      let row = "";
+      for (let c = 0; c < 8; c++) {
+        const p = board[r][c];
+        if (p === ".") { empty++; continue; }
+        if (empty) { row += String(empty); empty = 0; }
+        row += p;
+      }
+      if (empty) row += String(empty);
+      rows.push(row);
+    }
+    let cast = "";
+    if (castling.wK) cast += "K";
+    if (castling.wQ) cast += "Q";
+    if (castling.bK) cast += "k";
+    if (castling.bQ) cast += "q";
+    if (!cast) cast = "-";
+    const ep = enPassant ? coordToAlg(enPassant.r, enPassant.c) : "-";
+    // halfmove/ fullmove simplificados (suficiente para copiar/usar)
+    const fullmove = Math.floor(state.history.length / 2) + 1;
+    return `${rows.join("/")} ${turn} ${cast} ${ep} 0 ${fullmove}`;
+  }
+
+  function buildPgn() {
+    const date = new Date();
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    const labels = playerLabels();
+    let result = "*";
+    if (state.gameOver) {
+      if (state.gameOver.type === "stalemate") result = "1/2-1/2";
+      else if (state.gameOver.winner === "w") result = "1-0";
+      else if (state.gameOver.winner === "b") result = "0-1";
+    }
+    const headers = [
+      `[Event "Xadreex"]`,
+      `[Site "Xadreex Web"]`,
+      `[Date "${y}.${m}.${d}"]`,
+      `[White "${labels.w}"]`,
+      `[Black "${labels.b}"]`,
+      `[Result "${result}"]`
+    ];
+    const moves = [];
+    for (let i = 0; i < state.history.length; i += 2) {
+      const n = Math.floor(i / 2) + 1;
+      const w = state.history[i] ? state.history[i].notation : "";
+      const b = state.history[i + 1] ? state.history[i + 1].notation : "";
+      if (w && b) moves.push(`${n}. ${w} ${b}`);
+      else if (w) moves.push(`${n}. ${w}`);
+    }
+    return headers.join("\n") + "\n\n" + (moves.join(" ") + (moves.length ? " " : "") + result).trim();
+  }
+
+  async function copyToClipboard(text, okMsg) {
+    try {
+      await copyText(text);
+      if (appVersionLabel) appVersionLabel.textContent = okMsg;
+      setTimeout(() => { if (appVersionLabel && appVersionLabel.textContent === okMsg) appVersionLabel.textContent = "pronto"; }, 1800);
+    } catch {
+      alert("Não foi possível copiar automaticamente neste navegador.");
+    }
+  }
+
   function renderNav() {
     const total = Math.max(0, state.positions.length - 1);
     const cur = Math.max(0, Math.min(state.viewIndex, total));
@@ -2448,6 +2597,9 @@
     btnNavPrev.disabled = cur <= 0;
     btnNavNext.disabled = cur >= total;
     btnNavEnd.disabled = cur >= total;
+    if (btnUndo) btnUndo.disabled = !canUndo();
+    if (btnRedo) btnRedo.disabled = !canRedo();
+    if (btnHint) btnHint.disabled = !viewingLatest() || !!state.gameOver;
   }
 
   function hideResultOverlay() {
@@ -2560,6 +2712,10 @@
     renderClocks();
     renderNav();
     renderResultOverlay();
+    if (togglePracticeMode) {
+      togglePracticeMode.disabled = state.mode === "online";
+      togglePracticeMode.checked = !!practiceMode && state.mode !== "online";
+    }
   }
 
 
@@ -2592,6 +2748,7 @@
     state.playerColor = playerColorSelect.value;
     state.flipped = prevFlipped;
     lastMoveAnim = null;
+    if (togglePracticeMode) togglePracticeMode.checked = !!practiceMode;
 
     if (state.mode === "online") {
       ensureOnlineTimerDefaults();
@@ -2748,6 +2905,37 @@
   btnNavNext.addEventListener("click", () => { clearHint(); goToPosition(state.viewIndex + 1); });
   btnNavEnd.addEventListener("click", () => { clearHint(); goToPosition(state.positions.length - 1); });
   if (btnHint) btnHint.addEventListener("click", showHint);
+  if (btnUndo) btnUndo.addEventListener("click", undoMove);
+  if (btnRedo) btnRedo.addEventListener("click", redoMove);
+  if (btnCopyPgn) btnCopyPgn.addEventListener("click", () => copyToClipboard(buildPgn(), "PGN copiado"));
+  if (btnCopyFen) btnCopyFen.addEventListener("click", () => {
+    const snap = displayState();
+    const fen = boardToFen(snap.board, snap.turn, snap.castling, snap.enPassant);
+    copyToClipboard(fen, "FEN copiado");
+  });
+  if (togglePracticeMode) {
+    togglePracticeMode.checked = !!practiceMode;
+    togglePracticeMode.addEventListener("change", () => {
+      practiceMode = !!togglePracticeMode.checked;
+      render();
+    });
+  }
+  if (btnUpdateApp) btnUpdateApp.addEventListener("click", async () => {
+    try {
+      if (appVersionLabel) appVersionLabel.textContent = "atualizando...";
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+      if (window.caches && caches.keys) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      location.reload();
+    } catch {
+      location.reload();
+    }
+  });
 
   if (btnResultNewGame) btnResultNewGame.addEventListener("click", () => newGame());
   if (btnCreateRoom) btnCreateRoom.addEventListener("click", createRoom);
@@ -2811,6 +2999,9 @@
   // desbloqueia áudio no primeiro gesto do usuário (política do navegador)
   window.addEventListener("pointerdown", ensureAudio, { passive: true });
   window.addEventListener("keydown", ensureAudio, { passive: true });
+
+  // versão/cache label
+  if (appVersionLabel) appVersionLabel.textContent = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ? 'app' : 'web';
 
   // Instalação do app (PWA)
   let deferredInstallPrompt = null;

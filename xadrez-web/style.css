@@ -117,9 +117,13 @@ body[data-board-size="large"] { --board-max: 740px; }
 .sidebar-mini-meta { min-width: 0; }
 .sidebar-mini-name { font-size: 13px; font-weight: 700; color: #f0f0f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sidebar-mini-sub { font-size: 11px; color: #a8a6a3; margin-top: 2px; }
-.sidebar-version { font-size: 11px; color: #7f7d7a; padding: 4px 8px; }
+.sidebar-version { font-size: 11px; color: #7f7d7a; padding: 6px 4px 0; text-align: center; }
 .sidebar-install { width: 100%; margin-top: 8px; justify-content: center; }
 .sidebar-install.hidden { display: none !important; }
+.practice-toggle { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #cfcfcd; user-select: none; }
+.practice-toggle input { width: 16px; height: 16px; accent-color: #81b64c; }
+.history-tools { margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+.history-tools .btn { width: 100%; justify-content: center; padding-left: 8px; padding-right: 8px; }
 
 .app { flex: 1; min-width: 0; max-width: 1320px; margin: 0 auto; padding: 18px 20px 22px; }
 

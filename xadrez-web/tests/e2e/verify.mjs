@@ -112,11 +112,12 @@ try {
   });
   page.on('pageerror', (err) => pageErrors.push(err.message));
 
-  // 1. Home page: must NOT contain #board and must show guest auth CTAs
+  // 1. Home page: must NOT contain #board, show new hero headline and guest auth CTAs
   await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
   assert((await page.locator('#board').count()) === 0, 'Home page must NOT render playable #board');
   assert((await page.locator('#nav-play').count()) === 1, 'Home must have nav link to chess page');
   assert((await page.locator('#nav-account').count()) === 1, 'Home must have nav link to account page');
+  assert((await page.locator('#hero-title').textContent())?.trim() === 'Jogue xadrez. Evolua a cada partida.', 'Hero headline must match updated copy');
   assert(await page.locator('#btn-header-signup').isVisible(), 'Guest header must show Criar conta button');
   assert(await page.locator('#btn-header-login').isVisible(), 'Guest header must show Entrar button');
   const overflowHome = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
@@ -129,24 +130,34 @@ try {
   assert(!overflowHomeMobileGuest, 'Home page has horizontal overflow on mobile (guest header)');
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // 1b. Account Creation flow via modal on Home
+  // 1b. Account Creation flow via modal on Home (with custom avatar PNG + beginner rating 400)
+  const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
   await page.click('#btn-header-signup');
   await page.waitForSelector('#account-modal.is-open');
+  await page.setInputFiles('#acc-avatar-file', {
+    name: 'avatar.png',
+    mimeType: 'image/png',
+    buffer: avatarPng,
+  });
+  await page.waitForSelector('[data-signup-avatar-preview] img.avatar-photo');
   await page.fill('#acc-display-name', 'Magnus Silva');
   await page.fill('#acc-username', 'magnus_br');
   await page.fill('#acc-email', 'magnus@xadreex.local');
   await page.fill('#acc-password', 'xadrez123');
   await page.fill('#acc-password-confirm', 'xadrez123');
-  await page.click('[data-skill-elo="1200"]');
+  await page.click('[data-skill-elo="400"]');
   await page.click('[data-signup-submit]');
   await page.waitForSelector('#btn-header-profile:not(.hidden)');
   assert((await page.locator('#header-name').textContent())?.trim() === 'Magnus Silva', 'Header name must show Magnus Silva');
-  assert((await page.locator('#header-elo').textContent())?.trim() === '1200', 'Header Elo must show 1200');
+  assert((await page.locator('#header-elo').textContent())?.trim() === '400?', 'Beginner provisional rating must show 400?');
+  assert((await page.locator('#home-rating-tier').textContent())?.trim() === 'Peão II', 'Home tier card must show Peão II');
+  assert((await page.locator('#header-avatar img.avatar-photo').count()) === 1, 'Home header avatar must render custom photo');
 
   // Persist account across reload
   await page.reload({ waitUntil: 'networkidle' });
   assert(await page.locator('#btn-header-profile:not(.hidden)').isVisible(), 'Account session must persist across reload');
   assert((await page.locator('#header-name').textContent())?.trim() === 'Magnus Silva', 'Persisted name must match');
+  assert((await page.locator('#header-avatar img.avatar-photo').count()) === 1, 'Custom photo must persist across reload');
 
   // 1c. Dedicated /conta.html page, logout & re-login via @username
   await page.click('#nav-account');
@@ -154,6 +165,8 @@ try {
   await page.waitForSelector('.account-view-dashboard');
   const dashText = await page.locator('.account-view-dashboard').textContent();
   assert(dashText?.includes('@magnus_br') && dashText?.includes('magnus@xadreex.local'), 'Account page must show username and email');
+  assert(dashText?.includes('Escudo de iniciante'), 'Beginner account dashboard must show Escudo de iniciante');
+  assert((await page.locator('[data-dash-avatar] img.avatar-photo').count()) === 1, 'Account dashboard must show custom photo');
 
   for (const vp of [
     { name: 'conta-desktop', width: 1440, height: 900 },
@@ -175,7 +188,7 @@ try {
   await page.fill('#login-password', 'xadrez123');
   await page.click('[data-login-submit]');
   await page.waitForSelector('.account-view-dashboard');
-  assert((await page.locator('#header-elo').textContent())?.trim() === '1200', 'Re-login via @username must restore session');
+  assert((await page.locator('#header-elo').textContent())?.trim() === '400?', 'Re-login via @username must restore provisional rating 400?');
 
   await page.click('#nav-home');
   await page.waitForURL('**/index.html*');
@@ -186,7 +199,10 @@ try {
   await page.click('#btn-start-match');
   await page.waitForURL('**/xadrez.html*');
   await page.waitForSelector('#board');
-  assert((await page.locator('#arena-elo').textContent())?.trim() === '1200', 'Arena header Elo must reflect signed-in account (1200)');
+  assert((await page.locator('#arena-elo').textContent())?.trim() === '400?', 'Arena header Elo must reflect signed-in account (400?)');
+  assert((await page.locator('#arena-avatar img.avatar-photo').count()) === 1, 'Arena header must show custom photo');
+  const arenaHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+  assert(arenaHeight <= 900, `Arena exceeded 900px desktop height: ${arenaHeight}`);
 
   // Verify board is square and all piece SVGs loaded cleanly
   const boardBoxDesktop = await page.locator('#board').boundingBox();

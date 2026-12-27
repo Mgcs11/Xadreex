@@ -72,7 +72,7 @@
         <!-- Square interactive chessboard with optional review eval bar -->
         <div class="board-stage-row">
           <div class="eval-bar hidden" id="eval-bar" aria-label="Barra de avaliação">
-            <div class="eval-bar-fill" id="eval-bar-fill" style="height:50%"></div>
+            <div class="eval-bar-fill" id="eval-bar-fill"></div>
             <span class="eval-bar-label" id="eval-bar-label">0.0</span>
           </div>
           <div class="board-stage" id="board-stage">
@@ -133,12 +133,12 @@
 
         <!-- Primary game controls -->
         <div class="board-controls" role="group" aria-label="Controles da partida">
-          <button type="button" class="btn" id="btn-undo" title="Desfazer lance"><span>Desfazer</span></button>
-          <button type="button" class="btn" id="btn-redo" title="Refazer lance"><span>Refazer</span></button>
-          <button type="button" class="btn" id="btn-flip" title="Alternar orientação do tabuleiro"><span>Virar</span></button>
-          <button type="button" class="btn" id="btn-pause" title="Pausar ou retomar relógio"><span id="btn-pause-label">Pausar</span></button>
-          <button type="button" class="btn" id="btn-hint" title="Ver sugestão de lance"><span>Dica</span></button>
-          <button type="button" class="btn btn-danger" id="btn-resign" title="Abandonar partida"><span>Abandonar</span></button>
+          <button type="button" class="btn" id="btn-undo" title="Desfazer lance" aria-label="Desfazer lance"><span>Desfazer</span></button>
+          <button type="button" class="btn" id="btn-redo" title="Refazer lance" aria-label="Refazer lance"><span>Refazer</span></button>
+          <button type="button" class="btn" id="btn-flip" title="Alternar orientação do tabuleiro" aria-label="Virar tabuleiro"><span>Virar</span></button>
+          <button type="button" class="btn" id="btn-pause" title="Pausar ou retomar relógio" aria-label="Pausar ou retomar relógio"><span id="btn-pause-label">Pausar</span></button>
+          <button type="button" class="btn" id="btn-hint" title="Ver sugestão de lance" aria-label="Ver sugestão de lance"><span>Dica</span></button>
+          <button type="button" class="btn btn-danger" id="btn-resign" title="Abandonar partida" aria-label="Abandonar partida"><span>Abandonar</span></button>
         </div>
       </div>
     </section>

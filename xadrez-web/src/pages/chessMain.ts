@@ -1005,8 +1005,9 @@ function renderEvalBarAndReview(): void {
     const idx = Math.min(controller.getViewIndex(), reviewReport.evalCurveWhite.length - 1);
     const evalWhite = reviewReport.evalCurveWhite[idx] ?? 0;
     const pct = Math.max(4, Math.min(96, Math.round(winProbability(evalWhite))));
-    evalBarFillEl.style.height = `${pct}%`;
-    evalBarFillEl.style.width = window.innerWidth <= 760 ? `${pct}%` : '100%';
+    evalBarFillEl.style.setProperty('--eval-pct', `${pct}%`);
+    evalBarFillEl.style.removeProperty('height');
+    evalBarFillEl.style.removeProperty('width');
     evalBarLabelEl.textContent = formatEvalLabel(evalWhite);
     reviewPanel.render(reviewReport, controller.getViewIndex());
   } else if (!reviewLoading) {

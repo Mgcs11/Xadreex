@@ -36,6 +36,7 @@ export class BoardInteraction {
   private sourcePiece: BoardPiece | null = null;
   private targetSquare: Square | null = null;
   private isDragging = false;
+  private wasSelectedOnDown = false;
   private ghostEl: HTMLDivElement | null = null;
   private focusedSquare: Square = 'e2';
   private suppressClickUntil = 0;
@@ -135,6 +136,7 @@ export class BoardInteraction {
     this.sourcePiece = piece;
     this.targetSquare = sq;
     this.isDragging = false;
+    this.wasSelectedOnDown = selected === sq;
 
     try {
       this.boardEl.setPointerCapture(e.pointerId);
@@ -144,6 +146,11 @@ export class BoardInteraction {
 
     this.cb.onSelect(sq);
   };
+
+  private getDragTargetPoint(clientX: number, clientY: number): { x: number; y: number } {
+    const offsetY = this.pointerType === 'touch' ? TOUCH_OFFSET_Y : 0;
+    return { x: clientX, y: clientY + offsetY };
+  }
 
   private onPointerMove = (e: PointerEvent): void => {
     if (this.activePointerId === null || e.pointerId !== this.activePointerId) return;
@@ -161,7 +168,8 @@ export class BoardInteraction {
     e.preventDefault();
     this.positionGhost(e.clientX, e.clientY);
 
-    const overSquare = this.renderer.getSquareFromPoint(e.clientX, e.clientY, this.cb.isFlipped());
+    const pt = this.getDragTargetPoint(e.clientX, e.clientY);
+    const overSquare = this.renderer.getSquareFromPoint(pt.x, pt.y, this.cb.isFlipped());
     if (overSquare !== this.targetSquare) {
       this.targetSquare = overSquare;
       this.cb.onDragStateChange(this.sourceSquare, overSquare);
@@ -172,8 +180,12 @@ export class BoardInteraction {
     if (this.activePointerId === null || e.pointerId !== this.activePointerId) return;
     const from = this.sourceSquare;
     const wasDragging = this.isDragging;
+    const wasSelected = this.wasSelectedOnDown;
+    const pt = wasDragging
+      ? this.getDragTargetPoint(e.clientX, e.clientY)
+      : { x: e.clientX, y: e.clientY };
     const dropSquare =
-      this.renderer.getSquareFromPoint(e.clientX, e.clientY, this.cb.isFlipped()) ??
+      this.renderer.getSquareFromPoint(pt.x, pt.y, this.cb.isFlipped()) ??
       this.targetSquare;
     const isIllegalOrReturn =
       wasDragging &&
@@ -191,6 +203,8 @@ export class BoardInteraction {
 
     if (wasDragging && dropSquare && dropSquare !== from) {
       this.cb.onAttemptMove(from, dropSquare, true);
+    } else if (!wasDragging && wasSelected && dropSquare === from) {
+      this.cb.onSelect(null);
     }
   };
 
@@ -375,6 +389,7 @@ export class BoardInteraction {
     this.sourcePiece = null;
     this.targetSquare = null;
     this.isDragging = false;
+    this.wasSelectedOnDown = false;
     this.removeGhost();
 
     if (pointerId !== null) {

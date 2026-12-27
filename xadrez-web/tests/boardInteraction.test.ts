@@ -30,12 +30,13 @@ function createPointer(
   type: string,
   coords: { x: number; y: number },
   pointerId = 1,
+  pointerType = 'mouse',
 ): PointerEvent {
   return new PointerEvent(type, {
     bubbles: true,
     cancelable: true,
     pointerId,
-    pointerType: 'mouse',
+    pointerType,
     button: 0,
     clientX: coords.x,
     clientY: coords.y,
@@ -163,5 +164,32 @@ describe('BoardInteraction — Drag-and-drop e clique', () => {
   it('mapeia coordenadas corretamente quando o tabuleiro está invertido (flipped)', () => {
     const pt = centerOf('e2', true);
     expect(renderer.getSquareFromPoint(pt.x, pt.y, true)).toBe('e2');
+  });
+
+  it('alinha soltura touch com o deslocamento visual do dedo (TOUCH_OFFSET_Y)', () => {
+    const start = centerOf('e2');
+    const targetVisual = centerOf('e4');
+    // Dedo está 28px abaixo da peça elevada visualmente sobre e4
+    const fingerPos = { x: targetVisual.x, y: targetVisual.y + 28 };
+
+    boardEl.dispatchEvent(createPointer('pointerdown', start, 1, 'touch'));
+    boardEl.dispatchEvent(createPointer('pointermove', fingerPos, 1, 'touch'));
+    boardEl.dispatchEvent(createPointer('pointerup', fingerPos, 1, 'touch'));
+
+    expect(document.getElementById('drag-ghost')).toBeNull();
+    expect(onAttemptMove).toHaveBeenCalledWith('e2', 'e4', true);
+    expect(ctrl.getHistory()[0]?.san).toBe('e4');
+  });
+
+  it('desmarca a peça ao tocar novamente na mesma casa sem arrastar', () => {
+    const e2 = centerOf('e2');
+
+    boardEl.dispatchEvent(createPointer('pointerdown', e2, 1, 'touch'));
+    boardEl.dispatchEvent(createPointer('pointerup', e2, 1, 'touch'));
+    expect(selected).toBe('e2');
+
+    boardEl.dispatchEvent(createPointer('pointerdown', e2, 2, 'touch'));
+    boardEl.dispatchEvent(createPointer('pointerup', e2, 2, 'touch'));
+    expect(selected).toBeNull();
   });
 });

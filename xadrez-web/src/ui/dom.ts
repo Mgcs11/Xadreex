@@ -97,6 +97,7 @@ export function openModal(modal: HTMLElement, options?: { onClose?: () => void; 
     onClose: options?.onClose,
     closeTimer: null,
   });
+  document.documentElement.classList.add('modal-open');
 
   requestAnimationFrame(() => {
     modal.classList.add('is-open');
@@ -115,6 +116,9 @@ export function closeModal(modal: HTMLElement, notifyOnClose = true): void {
   }
 
   openModals.delete(modal);
+  if (openModals.size === 0) {
+    document.documentElement.classList.remove('modal-open');
+  }
   modal.removeEventListener('click', entry.onBackdropClick);
   document.removeEventListener('keydown', entry.onKeyDown, true);
   modal.classList.remove('is-open');
